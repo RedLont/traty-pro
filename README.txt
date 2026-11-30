@@ -1,4 +1,4 @@
-Траты PRO 1.2 — PWA пакет
+Траты PRO 1.3 — PWA пакет
 
 Состав: index.html, manifest.webmanifest, sw.js и значки 192/512.
 
