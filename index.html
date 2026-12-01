@@ -179,10 +179,52 @@ function saveDriveClientId(){let v=document.getElementById('driveClientId').valu
 function initDriveTokenClient(){let clientId=document.getElementById('driveClientId').value.trim()||localStorage.getItem('traty_drive_client_id')||'';if(!clientId)throw Error('Сначала введите Google OAuth Client ID');if(!window.google?.accounts?.oauth2)throw Error('Не удалось загрузить Google Identity Services. Проверьте подключение к интернету.');driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.appdata',callback:resp=>{if(resp.error){if(drivePending){drivePending.reject(Error(resp.error));drivePending=null}alert('Google не выдал доступ: '+resp.error);return}driveAccessToken=resp.access_token;if(drivePending){drivePending.resolve(driveAccessToken);drivePending=null}toast('Google Drive подключён') }});return driveTokenClient}
 function connectGoogleDrive(){try{saveDriveClientId();initDriveTokenClient().requestAccessToken({prompt:'consent'})}catch(e){alert(e.message)}}
 function driveAuthorized(){if(driveAccessToken)return Promise.resolve(driveAccessToken);return new Promise((resolve,reject)=>{try{drivePending={resolve,reject};initDriveTokenClient().requestAccessToken({prompt:''})}catch(e){drivePending=null;reject(e)}})}
-async function driveFindBackup(token){let q=encodeURIComponent("name='traty-pro-backup.json' and 'appDataFolder' in parents and trashed=false");let res=await fetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=appDataFolder&fields=files(id,name,modifiedTime)',{headers:{Authorization:'Bearer '+token}});if(!res.ok)throw Error('Не удалось проверить Google Drive ('+res.status+')');let j=await res.json();return (j.files||[]).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0]||null}
-async function driveUploadBackup(token){let existing=await driveFindBackup(token),boundary='tratypro_'+uid().replace(/[^a-z0-9]/gi,'');let metadata=existing?{}:{name:'traty-pro-backup.json',parents:['appDataFolder']};let body=JSON.stringify(db,null,2);let payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+boundary+'--';let url=existing?'https://www.googleapis.com/upload/drive/v3/files/'+existing.id+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';let res=await fetch(url,{method:existing?'PATCH':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body:payload});if(!res.ok)throw Error('Не удалось сохранить копию в Drive ('+res.status+'): '+(await res.text()).slice(0,250));return await res.json()}
-async function backupToDrive(){try{let token=await driveAuthorized();await driveUploadBackup(token);toast('Резервная копия сохранена в Google Drive')}catch(e){alert('Ошибка Google Drive: '+e.message)}}
-async function restoreFromDrive(){if(!confirm('Восстановление заменит текущие данные приложения. Перед продолжением рекомендуется экспортировать JSON. Продолжить?'))return;try{let token=await driveAuthorized(),f=await driveFindBackup(token);if(!f)throw Error('Резервная копия в Google Drive не найдена');let res=await fetch('https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media',{headers:{Authorization:'Bearer '+token}});if(!res.ok)throw Error('Не удалось скачать резервную копию ('+res.status+')');let x=await res.json();if(!x.years||!x.accounts)throw Error('Файл резервной копии имеет неверный формат');db=x;save();renderAll();toast('Данные восстановлены из Google Drive')}catch(e){alert('Ошибка восстановления: '+e.message)}}
+async function driveReadJson(res,stage){
+ const text=await res.text();
+ const type=res.headers.get('content-type')||'не указан';
+ if(!res.ok)throw Error(`${stage}: HTTP ${res.status}. Тип ответа: ${type}. Ответ: ${text.slice(0,220).replace(/\s+/g,' ')}`);
+ try{return JSON.parse(text)}catch(e){
+  const hint=/<!doctype|<html/i.test(text)
+   ?'Google вернул HTML-страницу вместо JSON. Проверьте адрес запроса, доступ к Google API и отсутствие перенаправления.'
+   :'Ответ сервера не является корректным JSON.';
+  throw Error(`${stage}: ${hint} Тип ответа: ${type}. Начало ответа: ${text.slice(0,180).replace(/\s+/g,' ')}`);
+ }
+}
+async function driveFindBackup(token){
+ const q=encodeURIComponent("name='traty-pro-backup.json' and 'appDataFolder' in parents and trashed=false");
+ const url='https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=appDataFolder&fields=files(id,name,modifiedTime)';
+ const res=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',redirect:'follow'});
+ const j=await driveReadJson(res,'Поиск резервной копии в Google Drive');
+ return (j.files||[]).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0]||null;
+}
+async function driveUploadBackup(token){
+ const existing=await driveFindBackup(token),boundary='tratypro_'+uid().replace(/[^a-z0-9]/gi,'');
+ const metadata=existing?{}:{name:'traty-pro-backup.json',parents:['appDataFolder']};
+ const body=JSON.stringify(db,null,2);
+ const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+boundary+'--';
+ const url=existing?'https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(existing.id)+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+ const res=await fetch(url,{method:existing?'PATCH':'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'multipart/related; boundary='+boundary},body:payload,cache:'no-store',redirect:'follow'});
+ return await driveReadJson(res,'Загрузка резервной копии в Google Drive');
+}
+async function backupToDrive(){
+ try{
+  const token=await driveAuthorized();
+  const result=await driveUploadBackup(token);
+  if(!result||!result.id)throw Error('Google Drive не подтвердил создание файла резервной копии.');
+  toast('Резервная копия сохранена в Google Drive');
+ }catch(e){alert('Ошибка Google Drive: '+e.message)}
+}
+async function restoreFromDrive(){
+ if(!confirm('Восстановление заменит текущие данные приложения. Перед продолжением рекомендуется экспортировать JSON. Продолжить?'))return;
+ try{
+  const token=await driveAuthorized(),f=await driveFindBackup(token);
+  if(!f)throw Error('Резервная копия в Google Drive не найдена');
+  const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?alt=media',{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',redirect:'follow'});
+  const x=await driveReadJson(res,'Скачивание резервной копии');
+  if(!x.years||!x.accounts)throw Error('Файл резервной копии имеет неверный формат');
+  db=x;save();renderAll();toast('Данные восстановлены из Google Drive');
+ }catch(e){alert('Ошибка восстановления: '+e.message)}
+}
 
 function renderInit(){buildNav();applyTheme();buildYears();let dc=document.getElementById('driveClientId');if(dc)dc.value=localStorage.getItem('traty_drive_client_id')||'';document.getElementById('themeBtn').onclick=toggleTheme;document.getElementById('analyticsMonth').innerHTML='<option value="">Весь год</option>'+MONTHS.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');renderAll();showPage('home')}
 function resetNav(){document.querySelectorAll('[data-page]').forEach(e=>e.classList.remove('active'))}
