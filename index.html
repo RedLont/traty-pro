@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.7 — личные финансы</title>
+<title>Траты PRO 1.10 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -24,7 +24,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.7 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.10 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -67,10 +67,11 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
  <div class="card section"><div class="section-title"><h3>Регулярные платежи</h3><div class="actions"><button class="btn small" onclick="generateRecurring()">Создать операции</button><button class="btn small" onclick="recurringDialog()">＋ Правило</button></div></div><div class="notice">Правила сами по себе не списывают деньги. Нажмите «Создать операции», чтобы добавить все наступившие платежи в журнал. Повторное нажатие не создаст дубликаты.</div><div id="recurringList"></div></div>
  <div class="card section"><div class="section-title"><h3>Прогноз</h3></div><div id="forecast"></div></div>
  <div class="card section"><div class="section-title"><h3>Резервные копии и Google Drive</h3></div>
-  <div class="notice"><strong>Резервная копия Google Drive.</strong> Автоматическая отправка включается после размещения приложения на HTTPS-сайте и настройки OAuth Client ID в Google Cloud. Приложение использует закрытую папку appDataFolder — файл не появляется в обычном списке файлов Drive.</div>
+  <div class="notice"><strong>Резервная копия Google Drive.</strong> Автокопирование отправляет изменения в Drive после сохранения данных, пока приложение открыто и Google Drive подключён. После перезапуска приложения или истечения срока доступа потребуется снова нажать «Подключить Google Drive». Копия хранится в закрытой папке приложения.</div>
   <div class="field"><label for="driveClientId">Google OAuth Client ID (Web application)</label><input id="driveClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>
   <div class="toolbar" style="margin-top:10px"><button class="btn" onclick="saveDriveClientId()">Сохранить Client ID</button><button class="btn" onclick="connectGoogleDrive()">Подключить Google Drive</button></div>
   <div class="toolbar"><button class="btn primary" onclick="backupToDrive()">Сохранить копию в Drive</button><button class="btn" onclick="restoreFromDrive()">Восстановить из Drive</button></div>
+  <div class="field" style="margin:8px 0 12px"><label style="display:flex;align-items:center;gap:9px;color:var(--text);font-size:14px"><input id="driveAutoBackup" type="checkbox" onchange="setDriveAutoBackup(this.checked)" style="width:18px;height:18px"> Автоматически сохранять изменения в Google Drive</label><div class="sub" id="driveAutoStatus" role="status">Автокопирование выключено</div></div>
   <div class="toolbar"><button class="btn" onclick="exportBackup()">Экспорт JSON</button><button class="btn" onclick="document.getElementById('importFile').click()">Импорт JSON</button><button class="btn" onclick="exportCSV()">Экспорт CSV</button><input type="file" id="importFile" accept=".json,application/json" hidden onchange="importBackup(event)"></div>
   <div class="sub">Ручной экспорт/импорт остаётся доступен как независимая резервная копия. Для OAuth укажите в Google Cloud разрешённый домен приложения и добавьте его точный адрес в Authorized JavaScript origins.</div>
  </div>
@@ -92,7 +93,7 @@ function uid(){return 'id-'+Date.now().toString(36)+'-'+Math.random().toString(3
 function blank(){return {version:1,theme:'dark',selectedYear:new Date().getFullYear(),years:{},accounts:[{id:'cash',name:'Наличные',opening:0},{id:'main',name:'Основной счёт',opening:0}],categories:{expense:CATS_EXP,income:CATS_INC},goals:[],debts:[],recurring:[],limits:[]}}
 function yearData(y){if(!db.years[y])db.years[y]={transactions:[],budgets:{months:{},halves:{}},createdAt:new Date().toISOString()};return db.years[y]}
 function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&x.years){x.accounts=x.accounts||[];x.recurring=x.recurring||[];x.debts=x.debts||[];x.goals=x.goals||[];x.limits=x.limits||[];x.categories=x.categories||{expense:CATS_EXP,income:CATS_INC};Object.values(x.years).forEach(y=>{y.transactions=y.transactions||[];y.budgets=y.budgets||{months:{},halves:{}};y.budgets.months=y.budgets.months||{};y.budgets.halves=y.budgets.halves||{}});return x}}catch(e){}return blank()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));toast('Сохранено')}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));toast('Сохранено');scheduleDriveAutoBackup()}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
 function yd(){return yearData(db.selectedYear)}
 function money(n){return new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Math.round((Number(v)||0)*100)/100}
@@ -175,8 +176,42 @@ function resetData(){if(confirm('Удалить все локальные дан
 function toggleTheme(){db.theme=db.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=db.theme;save()}
 function applyTheme(){document.documentElement.dataset.theme=db.theme||'dark'}
 let driveTokenClient=null,driveAccessToken=null,drivePending=null;
+let driveTokenExpiresAt=0,driveAutoTimer=null,driveAutoInFlight=false,driveAutoPending=false;
+const DRIVE_AUTO_KEY='traty_drive_auto_backup';
+function driveAutoEnabled(){return localStorage.getItem(DRIVE_AUTO_KEY)==='1'}
+function driveSetStatus(message){let el=document.getElementById('driveAutoStatus');if(el)el.textContent=message}
+function setDriveAutoBackup(enabled){
+ localStorage.setItem(DRIVE_AUTO_KEY,enabled?'1':'0');
+ if(!enabled){clearTimeout(driveAutoTimer);driveAutoPending=false;driveSetStatus('Автокопирование выключено');return}
+ if(driveAccessToken&&driveTokenExpiresAt>Date.now()+30000){driveSetStatus('Автокопирование включено · Google Drive подключён');scheduleDriveAutoBackup(800)}
+ else driveSetStatus('Автокопирование включено · нажмите «Подключить Google Drive»');
+}
+function scheduleDriveAutoBackup(delay=2500){
+ if(!driveAutoEnabled())return;
+ if(!driveAccessToken||driveTokenExpiresAt<=Date.now()+30000){driveSetStatus('Автокопирование включено · для продолжения подключите Google Drive');return}
+ clearTimeout(driveAutoTimer);
+ driveSetStatus('Есть изменения · ожидается отправка копии…');
+ driveAutoTimer=setTimeout(runDriveAutoBackup,delay);
+}
+async function runDriveAutoBackup(){
+ if(!driveAutoEnabled())return;
+ if(!driveAccessToken||driveTokenExpiresAt<=Date.now()+30000){driveAccessToken=null;driveSetStatus('Нужно снова нажать «Подключить Google Drive»');return}
+ if(driveAutoInFlight){driveAutoPending=true;return}
+ driveAutoInFlight=true;
+ try{
+  await driveUploadBackup(driveAccessToken);
+  localStorage.setItem('traty_drive_auto_last',new Date().toISOString());
+  driveSetStatus('Автокопия сохранена · '+new Date().toLocaleString('ru-RU'));
+ }catch(e){
+  if(/401|403/.test(e.message))driveAccessToken=null;
+  driveSetStatus('Не удалось отправить автокопию: '+e.message+' · проверьте подключение Google Drive');
+ }finally{
+  driveAutoInFlight=false;
+  if(driveAutoPending){driveAutoPending=false;scheduleDriveAutoBackup(700)}
+ }
+}
 function saveDriveClientId(){let v=document.getElementById('driveClientId').value.trim();if(!v)return alert('Введите Google OAuth Client ID');localStorage.setItem('traty_drive_client_id',v);toast('Client ID сохранён на этом устройстве')}
-function initDriveTokenClient(){let clientId=document.getElementById('driveClientId').value.trim()||localStorage.getItem('traty_drive_client_id')||'';if(!clientId)throw Error('Сначала введите Google OAuth Client ID');if(!window.google?.accounts?.oauth2)throw Error('Не удалось загрузить Google Identity Services. Проверьте подключение к интернету.');driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.appdata',callback:resp=>{if(resp.error){if(drivePending){drivePending.reject(Error(resp.error));drivePending=null}alert('Google не выдал доступ: '+resp.error);return}driveAccessToken=resp.access_token;if(drivePending){drivePending.resolve(driveAccessToken);drivePending=null}toast('Google Drive подключён') }});return driveTokenClient}
+function initDriveTokenClient(){let clientId=document.getElementById('driveClientId').value.trim()||localStorage.getItem('traty_drive_client_id')||'';if(!clientId)throw Error('Сначала введите Google OAuth Client ID');if(!window.google?.accounts?.oauth2)throw Error('Не удалось загрузить Google Identity Services. Проверьте подключение к интернету.');driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.appdata',callback:resp=>{if(resp.error){if(drivePending){drivePending.reject(Error(resp.error));drivePending=null}alert('Google не выдал доступ: '+resp.error);return}driveAccessToken=resp.access_token;driveTokenExpiresAt=Date.now()+(Number(resp.expires_in)||3600)*1000;if(drivePending){drivePending.resolve(driveAccessToken);drivePending=null}toast('Google Drive подключён');if(driveAutoEnabled()){driveSetStatus('Google Drive подключён · создаём свежую автокопию…');scheduleDriveAutoBackup(500)} }});return driveTokenClient}
 function connectGoogleDrive(){try{saveDriveClientId();initDriveTokenClient().requestAccessToken({prompt:'consent'})}catch(e){alert(e.message)}}
 function driveAuthorized(){if(driveAccessToken)return Promise.resolve(driveAccessToken);return new Promise((resolve,reject)=>{try{drivePending={resolve,reject};initDriveTokenClient().requestAccessToken({prompt:''})}catch(e){drivePending=null;reject(e)}})}
 async function driveReadJson(res,stage){
@@ -226,7 +261,7 @@ async function restoreFromDrive(){
  }catch(e){alert('Ошибка восстановления: '+e.message)}
 }
 
-function renderInit(){buildNav();applyTheme();buildYears();let dc=document.getElementById('driveClientId');if(dc)dc.value=localStorage.getItem('traty_drive_client_id')||'';document.getElementById('themeBtn').onclick=toggleTheme;document.getElementById('analyticsMonth').innerHTML='<option value="">Весь год</option>'+MONTHS.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');renderAll();showPage('home')}
+function renderInit(){buildNav();applyTheme();buildYears();let dc=document.getElementById('driveClientId');if(dc)dc.value=localStorage.getItem('traty_drive_client_id')||'';let auto=document.getElementById('driveAutoBackup');if(auto){auto.checked=driveAutoEnabled();driveSetStatus(driveAutoEnabled()?'Автокопирование включено · нажмите «Подключить Google Drive»':'Автокопирование выключено')}document.getElementById('themeBtn').onclick=toggleTheme;document.getElementById('analyticsMonth').innerHTML='<option value="">Весь год</option>'+MONTHS.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');renderAll();showPage('home')}
 function resetNav(){document.querySelectorAll('[data-page]').forEach(e=>e.classList.remove('active'))}
 function legacyYearHint(){return 2027}
 function init(){if(!db.years[db.selectedYear])yearData(db.selectedYear);renderInit()}
