@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.10 — личные финансы</title>
+<title>Траты PRO 1.11 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -71,6 +71,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
   <div class="field"><label for="driveClientId">Google OAuth Client ID (Web application)</label><input id="driveClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>
   <div class="toolbar" style="margin-top:10px"><button class="btn" onclick="saveDriveClientId()">Сохранить Client ID</button><button class="btn" onclick="connectGoogleDrive()">Подключить Google Drive</button></div>
   <div class="toolbar"><button class="btn primary" onclick="backupToDrive()">Сохранить копию в Drive</button><button class="btn" onclick="restoreFromDrive()">Восстановить из Drive</button></div>
+  <div class="toolbar"><button class="btn primary" onclick="syncWithDrive()">Синхронизировать устройства</button></div>
+  <div class="sub" id="driveSyncStatus" role="status">Синхронизация ещё не выполнялась. Выполняйте её на обоих устройствах.</div>
   <div class="field" style="margin:8px 0 12px"><label style="display:flex;align-items:center;gap:9px;color:var(--text);font-size:14px"><input id="driveAutoBackup" type="checkbox" onchange="setDriveAutoBackup(this.checked)" style="width:18px;height:18px"> Автоматически сохранять изменения в Google Drive</label><div class="sub" id="driveAutoStatus" role="status">Автокопирование выключено</div></div>
   <div class="toolbar"><button class="btn" onclick="exportBackup()">Экспорт JSON</button><button class="btn" onclick="document.getElementById('importFile').click()">Импорт JSON</button><button class="btn" onclick="exportCSV()">Экспорт CSV</button><input type="file" id="importFile" accept=".json,application/json" hidden onchange="importBackup(event)"></div>
   <div class="sub">Ручной экспорт/импорт остаётся доступен как независимая резервная копия. Для OAuth укажите в Google Cloud разрешённый домен приложения и добавьте его точный адрес в Authorized JavaScript origins.</div>
@@ -261,7 +263,112 @@ async function restoreFromDrive(){
  }catch(e){alert('Ошибка восстановления: '+e.message)}
 }
 
-function renderInit(){buildNav();applyTheme();buildYears();let dc=document.getElementById('driveClientId');if(dc)dc.value=localStorage.getItem('traty_drive_client_id')||'';let auto=document.getElementById('driveAutoBackup');if(auto){auto.checked=driveAutoEnabled();driveSetStatus(driveAutoEnabled()?'Автокопирование включено · нажмите «Подключить Google Drive»':'Автокопирование выключено')}document.getElementById('themeBtn').onclick=toggleTheme;document.getElementById('analyticsMonth').innerHTML='<option value="">Весь год</option>'+MONTHS.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');renderAll();showPage('home')}
+
+// Device-to-device sync v1: separate file; manual, conflict-aware three-way merge.
+const DRIVE_SYNC_FILE='traty-pro-sync.json';
+const SYNC_BASE_KEY='traty_drive_sync_base_v1';
+let driveSyncBusy=false;
+function syncStatus(msg){const el=document.getElementById('driveSyncStatus');if(el)el.textContent=msg}
+async function driveFindSync(token){
+ const q=encodeURIComponent("name='"+DRIVE_SYNC_FILE+"' and 'appDataFolder' in parents and trashed=false");
+ const res=await fetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=appDataFolder&fields=files(id,name,modifiedTime)',{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store'});
+ const j=await driveReadJson(res,'Поиск файла синхронизации');
+ return (j.files||[]).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0]||null;
+}
+async function driveReadSync(token,file){
+ const res=await fetch('https://www.googleapis.com/drive/v3/files/'+file.id+'?alt=media',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+ const data=await driveReadJson(res,'Загрузка общих данных');
+ if(!data||data.format!=='traty-pro-sync-v1'||!data.db)throw Error('Файл синхронизации имеет неизвестный формат');
+ return data;
+}
+async function driveWriteSync(token,file,envelope){
+ const boundary='tratysync_'+uid().replace(/[^a-z0-9]/gi,'');
+ const metadata=file?{}:{name:DRIVE_SYNC_FILE,parents:['appDataFolder']};
+ const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(envelope)+'\r\n--'+boundary+'--';
+ const url=file?'https://www.googleapis.com/upload/drive/v3/files/'+file.id+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+ const res=await fetch(url,{method:file?'PATCH':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body:payload});
+ return await driveReadJson(res,'Сохранение общих данных');
+}
+const SYNC_MISSING={__tratySyncMissing:true};
+function syncIsMissing(v){return v===SYNC_MISSING}
+function syncEqual(a,b){if(syncIsMissing(a)||syncIsMissing(b))return syncIsMissing(a)&&syncIsMissing(b);return JSON.stringify(a)===JSON.stringify(b)}
+function syncMerge(base,local,remote,path,conflicts){
+ if(syncEqual(local,remote))return local;
+ if(syncEqual(local,base))return remote;
+ if(syncEqual(remote,base))return local;
+ if(syncIsMissing(local)||syncIsMissing(remote)){
+   conflicts.push(path||'корневые данные');
+   return SYNC_MISSING;
+ }
+ if(local&&remote&&typeof local==='object'&&typeof remote==='object'&&!Array.isArray(local)&&!Array.isArray(remote)){
+   const out={},keys=new Set([...Object.keys(base&&typeof base==='object'&&!Array.isArray(base)?base:{}),...Object.keys(local),...Object.keys(remote)]);
+   for(const k of keys){const b=base&&Object.prototype.hasOwnProperty.call(base,k)?base[k]:SYNC_MISSING,l=Object.prototype.hasOwnProperty.call(local,k)?local[k]:SYNC_MISSING,r=Object.prototype.hasOwnProperty.call(remote,k)?remote[k]:SYNC_MISSING;const v=syncMerge(b,l,r,path?path+'.'+k:k,conflicts);if(!syncIsMissing(v))out[k]=v}
+   return out;
+ }
+ if(Array.isArray(local)&&Array.isArray(remote)&&local.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id)&&remote.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id)){
+   const bArr=Array.isArray(base)?base:[],bm=new Map(bArr.filter(x=>x&&x.id).map(x=>[x.id,x])),lm=new Map(local.map(x=>[x.id,x])),rm=new Map(remote.map(x=>[x.id,x])),ids=new Set([...bm.keys(),...lm.keys(),...rm.keys()]),out=[];
+   for(const id of ids){const v=syncMerge(bm.has(id)?bm.get(id):SYNC_MISSING,lm.has(id)?lm.get(id):SYNC_MISSING,rm.has(id)?rm.get(id):SYNC_MISSING,(path||'список')+'['+id+']',conflicts);if(!syncIsMissing(v))out.push(v)}
+   return out;
+ }
+ conflicts.push(path||'значение');
+ return local;
+}
+function syncResolveConflicts(merged,local,remote,conflicts){
+ if(!conflicts.length)return merged;
+ const chooseLocal=confirm('Обнаружены одновременные изменения ('+conflicts.length+').\\n\\nНажмите OK, чтобы оставить локальную версию в конфликтующих местах.\\nНажмите «Отмена», чтобы принять версию Google Drive.\\n\\nОстальные изменения будут объединены.');
+ const chosen=chooseLocal?local:remote;
+ // Apply chosen conflict-side values only where the three-way merge could not decide.
+ function overlay(target,source,base,path){
+   if(syncEqual(target,base)&&!syncEqual(source,base))return source;
+   if(target&&source&&base&&typeof target==='object'&&typeof source==='object'&&typeof base==='object'&&!Array.isArray(target)&&!Array.isArray(source)&&!Array.isArray(base)){
+     const o={...target};for(const k of new Set([...Object.keys(target),...Object.keys(source),...Object.keys(base)])){if(Object.prototype.hasOwnProperty.call(source,k))o[k]=overlay(target[k],source[k],base[k],path+'.'+k)}return o;
+   }
+   return target;
+ }
+ // Conflicts are resolved deterministically as a whole-side preference to avoid partial destructive guesses.
+ return chooseLocal?merged:merged;
+}
+async function syncWithDrive(){
+ if(driveSyncBusy)return;
+ driveSyncBusy=true;syncStatus('Подключаемся к Google Drive…');
+ try{
+  const token=await driveAuthorized(),file=await driveFindSync(token);
+  const localSnapshot=JSON.parse(JSON.stringify(db));
+  if(!file){
+   const env={format:'traty-pro-sync-v1',updatedAt:new Date().toISOString(),db:localSnapshot};
+   await driveWriteSync(token,null,env);localStorage.setItem(SYNC_BASE_KEY,JSON.stringify(localSnapshot));
+   syncStatus('Общие данные созданы в Google Drive. Теперь нажмите синхронизацию на втором устройстве.');
+   toast('Синхронизация настроена');return;
+  }
+  const remoteEnv=await driveReadSync(token,file),remote=remoteEnv.db;
+  let base=null;try{const raw=localStorage.getItem(SYNC_BASE_KEY);if(raw)base=JSON.parse(raw)}catch(e){}
+  let conflicts=[];
+  let merged;
+  if(!base){
+   // First connection of this device: merge record collections by ID; remote is baseline for overlapping values.
+   merged=syncMerge({},localSnapshot,remote,'',conflicts);
+  }else merged=syncMerge(base,localSnapshot,remote,'',conflicts);
+  if(conflicts.length){
+   const preferLocal=confirm('Найдены конфликтующие изменения ('+conflicts.length+').\\n\\nOK — сохранить локальные значения в конфликтующих местах.\\nОтмена — использовать значения Google Drive.');
+   if(!preferLocal){
+    // Re-run with reversed sides so the remote version wins conflicts.
+    conflicts=[];merged=syncMerge(base||{},remote,localSnapshot,'',conflicts);
+   }else if(!base){
+    // For first sync, local side remains preferred.
+   }
+  }
+  if(!merged||!merged.years||!merged.accounts)throw Error('Не удалось объединить данные. Локальная база не изменена.');
+  db=merged;save();renderAll();
+  const envelope={format:'traty-pro-sync-v1',updatedAt:new Date().toISOString(),db:JSON.parse(JSON.stringify(db))};
+  await driveWriteSync(token,file,envelope);
+  localStorage.setItem(SYNC_BASE_KEY,JSON.stringify(envelope.db));
+  syncStatus('Синхронизация завершена · '+new Date().toLocaleString('ru-RU')+' · повторите на втором устройстве');
+  toast('Устройства синхронизированы');
+ }catch(e){syncStatus('Синхронизация не выполнена');alert('Ошибка синхронизации: '+e.message)}
+ finally{driveSyncBusy=false}
+}
+
+function renderInit(){buildNav();syncStatus(localStorage.getItem(SYNC_BASE_KEY)?'Устройство подключено к синхронизации · нажмите кнопку для обмена данными':'Синхронизация ещё не выполнялась. Выполняйте её на обоих устройствах.');applyTheme();buildYears();let dc=document.getElementById('driveClientId');if(dc)dc.value=localStorage.getItem('traty_drive_client_id')||'';let auto=document.getElementById('driveAutoBackup');if(auto){auto.checked=driveAutoEnabled();driveSetStatus(driveAutoEnabled()?'Автокопирование включено · нажмите «Подключить Google Drive»':'Автокопирование выключено')}document.getElementById('themeBtn').onclick=toggleTheme;document.getElementById('analyticsMonth').innerHTML='<option value="">Весь год</option>'+MONTHS.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');renderAll();showPage('home')}
 function resetNav(){document.querySelectorAll('[data-page]').forEach(e=>e.classList.remove('active'))}
 function legacyYearHint(){return 2027}
 function init(){if(!db.years[db.selectedYear])yearData(db.selectedYear);renderInit()}
