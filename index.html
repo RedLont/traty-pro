@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.11 — личные финансы</title>
+<title>Траты PRO 1.12 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -282,11 +282,22 @@ async function driveReadSync(token,file){
  return data;
 }
 async function driveWriteSync(token,file,envelope){
- const boundary='tratysync_'+uid().replace(/[^a-z0-9]/gi,'');
- const metadata=file?{}:{name:DRIVE_SYNC_FILE,parents:['appDataFolder']};
- const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(envelope)+'\r\n--'+boundary+'--';
- const url=file?'https://www.googleapis.com/upload/drive/v3/files/'+file.id+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
- const res=await fetch(url,{method:file?'PATCH':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body:payload});
+ const body=JSON.stringify(envelope);
+ // Updating an existing file uses a simple media upload; creating the first file
+ // still uses multipart so its appDataFolder metadata is set in the same request.
+ let url,options;
+ if(file){
+  url='https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(file.id)+'?uploadType=media';
+  options={method:'PATCH',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'application/json; charset=UTF-8'},body,cache:'no-store'};
+ }else{
+  const boundary='tratysync_'+uid().replace(/[^a-z0-9]/gi,'');
+  const metadata={name:DRIVE_SYNC_FILE,parents:['appDataFolder']};
+  const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+boundary+'--';
+  url='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+  options={method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'multipart/related; boundary='+boundary},body:payload,cache:'no-store'};
+ }
+ let res;
+ try{res=await fetch(url,options)}catch(e){throw Error('Не удалось связаться с сервером Google Drive при сохранении общей базы. Проверьте интернет, блокировщики и доступ к Google API. Техническая ошибка: '+(e&&e.message||'Failed to fetch'))}
  return await driveReadJson(res,'Сохранение общих данных');
 }
 const SYNC_MISSING={__tratySyncMissing:true};
@@ -349,22 +360,23 @@ async function syncWithDrive(){
    merged=syncMerge({},localSnapshot,remote,'',conflicts);
   }else merged=syncMerge(base,localSnapshot,remote,'',conflicts);
   if(conflicts.length){
-   const preferLocal=confirm('Найдены конфликтующие изменения ('+conflicts.length+').\\n\\nOK — сохранить локальные значения в конфликтующих местах.\\nОтмена — использовать значения Google Drive.');
+   const preferLocal=confirm('Найдены конфликтующие изменения ('+conflicts.length+').\n\nOK — сохранить локальные значения этого устройства в конфликтующих местах.\nОтмена — использовать значения Google Drive.');
    if(!preferLocal){
-    // Re-run with reversed sides so the remote version wins conflicts.
+    // Reverse the sides so syncMerge's local-preference rule selects Drive values.
     conflicts=[];merged=syncMerge(base||{},remote,localSnapshot,'',conflicts);
-   }else if(!base){
-    // For first sync, local side remains preferred.
    }
   }
   if(!merged||!merged.years||!merged.accounts)throw Error('Не удалось объединить данные. Локальная база не изменена.');
-  db=merged;save();renderAll();
-  const envelope={format:'traty-pro-sync-v1',updatedAt:new Date().toISOString(),db:JSON.parse(JSON.stringify(db))};
+  // Commit to Drive first. Only after Google confirms the write do we replace
+  // the local database and advance the common baseline.
+  const envelope={format:'traty-pro-sync-v1',updatedAt:new Date().toISOString(),db:JSON.parse(JSON.stringify(merged))};
+  syncStatus('Сохраняем объединённые данные в Google Drive…');
   await driveWriteSync(token,file,envelope);
+  db=merged;save();renderAll();
   localStorage.setItem(SYNC_BASE_KEY,JSON.stringify(envelope.db));
   syncStatus('Синхронизация завершена · '+new Date().toLocaleString('ru-RU')+' · повторите на втором устройстве');
   toast('Устройства синхронизированы');
- }catch(e){syncStatus('Синхронизация не выполнена');alert('Ошибка синхронизации: '+e.message)}
+ }catch(e){syncStatus('Синхронизация не выполнена · данные на устройстве не перезаписывались');alert('Ошибка синхронизации: '+e.message)}
  finally{driveSyncBusy=false}
 }
 
