@@ -25,7 +25,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.18 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.19 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -58,6 +58,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
  <div class="heading"><div><h2>Аналитика</h2><div class="sub">Доходы, расходы и динамика выбранного года</div></div><select id="analyticsMonth" class="yearpick" onchange="renderAnalytics()"><option value="">Весь год</option></select></div>
  <div class="grid" id="analyticsMetrics"></div>
  <div class="card section"><div class="section-title"><h3>Сравнение периодов</h3><span class="pill" id="comparisonPeriod"></span></div><div id="analyticsCompare" class="compare-grid"></div></div>
+ <div class="card section" id="inflationSection"><div class="section-title"><div><h3>Личная инфляция</h3><div class="sub">Изменение цен в вашей постоянной потребительской корзине</div></div><button class="btn small primary" onclick="inflationItemDialog()">＋ Позиция</button></div><div id="inflationSummary"></div><div id="inflationItems" class="list" style="margin-top:12px"></div></div>
  <div class="split section"><div class="card"><h3>Структура расходов</h3><div id="analyticsCats"></div></div><div class="card"><h3>Доходы и расходы по месяцам</h3><div class="sub">Нажмите на месяц, чтобы посмотреть его подробнее</div><div id="monthlyBars"></div><div class="chart-legend"><span><i class="legend-income"></i> Доходы</span><span><i class="legend-expense"></i> Расходы</span></div>
  <div class="card section"><div class="section-title"><h3>Умная аналитика</h3><span class="pill">Автоматические выводы</span></div><div class="sub">Выводы формируются по операциям выбранного периода. При небольшом количестве данных некоторые показатели могут быть недоступны.</div><div id="smartInsights" class="list" style="margin-top:12px"></div></div></div></div>
 </section>
@@ -96,9 +97,9 @@ const MONTHS=['Январь','Февраль','Март','Апрель','Май'
 const NAV=[['home','⌂','Главная'],['transactions','↕','Операции'],['analytics','▥','Аналитика'],['budget','▤','Бюджет'],['goals','◎','Цели'],['more','•••','Ещё']];
 let db=load();
 function uid(){return 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)}
-function blank(){return {version:1,theme:'dark',selectedYear:new Date().getFullYear(),years:{},accounts:[{id:'cash',name:'Наличные',opening:0},{id:'main',name:'Основной счёт',opening:0}],categories:{expense:CATS_EXP,income:CATS_INC},goals:[],debts:[],recurring:[],limits:[]}}
+function blank(){return {version:1,theme:'dark',selectedYear:new Date().getFullYear(),years:{},accounts:[{id:'cash',name:'Наличные',opening:0},{id:'main',name:'Основной счёт',opening:0}],categories:{expense:CATS_EXP,income:CATS_INC},goals:[],debts:[],recurring:[],limits:[],inflationBasket:[]}}
 function yearData(y){if(!db.years[y])db.years[y]={transactions:[],budgets:{months:{},halves:{}},createdAt:new Date().toISOString()};return db.years[y]}
-function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&x.years){x.accounts=x.accounts||[];x.recurring=x.recurring||[];x.debts=x.debts||[];x.goals=x.goals||[];x.limits=x.limits||[];x.categories=x.categories||{expense:CATS_EXP,income:CATS_INC};Object.values(x.years).forEach(y=>{y.transactions=y.transactions||[];y.budgets=y.budgets||{months:{},halves:{}};y.budgets.months=y.budgets.months||{};y.budgets.halves=y.budgets.halves||{}});return x}}catch(e){}return blank()}
+function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&x.years){x.accounts=x.accounts||[];x.recurring=x.recurring||[];x.debts=x.debts||[];x.goals=x.goals||[];x.limits=x.limits||[];x.inflationBasket=Array.isArray(x.inflationBasket)?x.inflationBasket:[];x.categories=x.categories||{expense:CATS_EXP,income:CATS_INC};Object.values(x.years).forEach(y=>{y.transactions=y.transactions||[];y.budgets=y.budgets||{months:{},halves:{}};y.budgets.months=y.budgets.months||{};y.budgets.halves=y.budgets.halves||{}});return x}}catch(e){}return blank()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));toast('Сохранено');scheduleDriveAutoBackup()}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
 function yd(){return yearData(db.selectedYear)}
 function money(n){return new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(Number(n)||0)}
@@ -227,6 +228,61 @@ function renderAnalytics(){
  const max=Math.max(1,...rows.flatMap(x=>[x.income,x.expense]));
  document.getElementById('monthlyBars').innerHTML=rows.map(x=>'<button class="chart-month '+(month===String(x.month).padStart(2,'0')?'active':'')+'" onclick="document.getElementById(\'analyticsMonth\').value=\''+String(x.month).padStart(2,'0')+'\';renderAnalytics()"><span class="month-name">'+x.name.slice(0,3)+'</span><span class="month-bars"><span class="bar"><i style="width:'+x.income/max*100+'%;background:var(--green)"></i></span><span class="bar"><i style="width:'+x.expense/max*100+'%;background:var(--red)"></i></span></span><span class="chart-values">'+money(x.income)+'<br>'+money(x.expense)+'</span></button>').join('');
  renderSmartInsights(list,year,month);
+ renderInflationBasket();
+}
+
+
+function inflationPeriodEnd(year,month){return month?String(year)+'-'+String(month).padStart(2,'0')+'-31':String(year)+'-12-31'}
+function inflationLatestPrice(item,cutoff){return (item.prices||[]).filter(p=>p.date&&p.date<=cutoff&&Number(p.price)>0).sort((a,b)=>a.date.localeCompare(b.date)).slice(-1)[0]||null}
+function inflationItemDialog(){
+ const cats=db.categories?.expense||CATS_EXP;
+ openModal('Новая позиция корзины',`<div class="formgrid">${field('Название товара или услуги','inflName','','text','placeholder="Например: Молоко 2,5%" required')}${selectField('Категория','inflCategory',cats.map(c=>({value:c,label:c})),cats[0]||'Продукты')}${field('Единица измерения','inflUnit','1 литр','text','placeholder="1 литр, 1 кг, 1 месяц" required')}${field('Текущая цена, ₽','inflPrice','','number','min="0.01" step="0.01" required')}${field('Дата цены','inflDate',dateISO(),'date','required')}</div><div class="notice">Для корректного сравнения всегда указывайте одинаковую единицу измерения и фиксируйте цену одной и той же позиции.</div><div class="toolbar"><button class="btn primary" onclick="inflationSaveNewItem()">Добавить в корзину</button><button class="btn" onclick="closeModal()">Отмена</button></div>`);
+}
+function inflationSaveNewItem(){
+ const name=document.getElementById('inflName').value.trim(),category=document.getElementById('inflCategory').value,unit=document.getElementById('inflUnit').value.trim(),price=Number(document.getElementById('inflPrice').value),date=document.getElementById('inflDate').value;
+ if(!name||!unit||!(price>0)||!date)return alert('Заполните все поля и укажите цену больше нуля');
+ db.inflationBasket=db.inflationBasket||[];
+ if(db.inflationBasket.some(x=>x.name.toLocaleLowerCase('ru')===name.toLocaleLowerCase('ru')&&x.unit===unit))return alert('Такая позиция с этой единицей уже есть');
+ db.inflationBasket.push({id:uid(),name,category,unit,prices:[{date,price:num(price)}]});
+ save();closeModal();renderInflationBasket();
+}
+function inflationPriceDialog(id){
+ const item=(db.inflationBasket||[]).find(x=>x.id===id);if(!item)return;
+ openModal('Записать новую цену',`<div class="notice">${esc(item.name)} · ${esc(item.unit)}. Предыдущие цены сохраняются в истории.</div>${field('Цена, ₽','inflNewPrice','','number','min="0.01" step="0.01" required')}${field('Дата цены','inflNewDate',dateISO(),'date','required')}<div class="toolbar"><button class="btn primary" onclick="inflationSavePrice('${id}')">Сохранить цену</button><button class="btn" onclick="closeModal()">Отмена</button></div>`);
+}
+function inflationSavePrice(id){
+ const item=(db.inflationBasket||[]).find(x=>x.id===id),price=Number(document.getElementById('inflNewPrice').value),date=document.getElementById('inflNewDate').value;
+ if(!item||!(price>0)||!date)return alert('Укажите корректную цену и дату');
+ item.prices=item.prices||[];const old=item.prices.findIndex(p=>p.date===date);
+ if(old>=0){if(!confirm('На эту дату уже есть цена. Заменить её?'))return;item.prices[old]={date,price:num(price)}}else item.prices.push({date,price:num(price)});
+ save();closeModal();renderInflationBasket();
+}
+function inflationDeleteItem(id){
+ const item=(db.inflationBasket||[]).find(x=>x.id===id);if(!item)return;
+ if(!confirm('Удалить «'+item.name+'» и всю историю её цен?'))return;
+ db.inflationBasket=db.inflationBasket.filter(x=>x.id!==id);save();renderInflationBasket();
+}
+function renderInflationBasket(){
+ const summary=document.getElementById('inflationSummary'),host=document.getElementById('inflationItems');if(!summary||!host)return;
+ const basket=db.inflationBasket||[],year=Number(db.selectedYear),month=document.getElementById('analyticsMonth')?.value||'';
+ const end=inflationPeriodEnd(year,month),baseEnd=inflationPeriodEnd(year-1,month),weights={};
+ analyticsPeriodData(year,month).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Прочее';weights[c]=(weights[c]||0)+Number(t.amount||0)});
+ const catWeightTotal=Object.values(weights).reduce((a,v)=>a+v,0);
+ const rows=basket.map(item=>{
+  const current=inflationLatestPrice(item,end),base=inflationLatestPrice(item,baseEnd);
+  return {item,current,base,stale:current&&((new Date(end)-new Date(current.date))/86400000>90),ratio:current&&base?current.price/base.price:null};
+ });
+ const comparable=rows.filter(x=>x.ratio!==null);
+ let index=null;
+ if(comparable.length){
+  const groups={};comparable.forEach(x=>{const c=x.item.category||'Прочее';(groups[c]||(groups[c]=[])).push(x.ratio)});
+  const categoryResults=Object.entries(groups).map(([c,vals])=>({weight:catWeightTotal?(weights[c]||0)/catWeightTotal:1/Object.keys(groups).length,ratio:vals.reduce((a,v)=>a+v,0)/vals.length}));
+  const weightSum=categoryResults.reduce((a,x)=>a+x.weight,0);
+  index=weightSum?categoryResults.reduce((a,x)=>a+x.ratio*x.weight,0)/weightSum:null;
+ }
+ const change=index===null?null:(index-1)*100;
+ summary.innerHTML=basket.length?`<div class="grid"><div class="card metric"><div class="label">Личная инфляция · год к году</div><div class="value ${change===null?'blue':change>0?'negative':change<0?'positive':'blue'}">${change===null?'Недостаточно данных':(change>0?'+':'')+change.toFixed(1).replace('.',',')+'%'}</div><div class="sub">${month?'Тот же месяц прошлого года':'Год к предыдущему году'}</div></div><div class="card metric"><div class="label">Сопоставимых позиций</div><div class="value">${comparable.length} из ${basket.length}</div><div class="sub">Нужны цены в обоих периодах</div></div></div><div class="sub" style="margin-top:8px">Индекс учитывает изменение цен одинаковых позиций. Вес категорий определяется расходами выбранного периода; внутри категории позиции имеют равный вес. Это личный ориентир, а не официальный индекс цен.</div>`:'<div class="empty">Добавьте первые товары или услуги в корзину, чтобы начать отслеживать личную инфляцию.</div>';
+ host.innerHTML=rows.length?rows.map(x=>`<div class="item" style="align-items:flex-start"><div class="item-main"><div class="item-title">${esc(x.item.name)}</div><div class="sub">${esc(x.item.category)} · ${esc(x.item.unit)}</div><div class="sub">Цена: ${x.current?money(x.current.price)+' · '+fmtDate(x.current.date):'нет записи'} ${x.base?' · год назад: '+money(x.base.price):' · нет цены для сравнения'}</div><div class="sub">${x.ratio!==null?'Изменение: '+(x.ratio>1?'+':'')+((x.ratio-1)*100).toFixed(1).replace('.',',')+'%': 'Добавьте цену в сопоставимом периоде'}${x.stale?' · Цена не обновлялась более 90 дней':''}</div></div><div class="actions"><button class="btn small" onclick="inflationPriceDialog('${x.item.id}')">＋ Цена</button><button class="btn small danger" onclick="inflationDeleteItem('${x.item.id}')">Удалить</button></div></div>`).join(''):'';
 }
 
 function smartInsight(title,detail,kind='info'){
