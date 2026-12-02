@@ -57,7 +57,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
  <div class="heading"><div><h2>Аналитика</h2><div class="sub">Доходы, расходы и динамика выбранного года</div></div><select id="analyticsMonth" class="yearpick" onchange="renderAnalytics()"><option value="">Весь год</option></select></div>
  <div class="grid" id="analyticsMetrics"></div>
  <div class="card section"><div class="section-title"><h3>Сравнение периодов</h3><span class="pill" id="comparisonPeriod"></span></div><div id="analyticsCompare" class="compare-grid"></div></div>
- <div class="split section"><div class="card"><h3>Структура расходов</h3><div id="analyticsCats"></div></div><div class="card"><h3>Доходы и расходы по месяцам</h3><div class="sub">Нажмите на месяц, чтобы посмотреть его подробнее</div><div id="monthlyBars"></div><div class="chart-legend"><span><i class="legend-income"></i> Доходы</span><span><i class="legend-expense"></i> Расходы</span></div></div></div>
+ <div class="split section"><div class="card"><h3>Структура расходов</h3><div id="analyticsCats"></div></div><div class="card"><h3>Доходы и расходы по месяцам</h3><div class="sub">Нажмите на месяц, чтобы посмотреть его подробнее</div><div id="monthlyBars"></div><div class="chart-legend"><span><i class="legend-income"></i> Доходы</span><span><i class="legend-expense"></i> Расходы</span></div>
+ <div class="card section"><div class="section-title"><h3>Умная аналитика</h3><span class="pill">Автоматические выводы</span></div><div class="sub">Выводы формируются по операциям выбранного периода. При небольшом количестве данных некоторые показатели могут быть недоступны.</div><div id="smartInsights" class="list" style="margin-top:12px"></div></div></div></div>
 </section>
 <section class="page" id="page-goals">
  <div class="heading"><div><h2>Цели накоплений</h2><div class="sub">Планируйте крупные покупки и резерв</div></div><button class="btn primary" onclick="goalDialog()">＋ Цель</button></div><div class="grid" id="goalsList"></div>
@@ -216,7 +217,48 @@ function renderAnalytics(){
  const rows=MONTHS.map((name,i)=>{const data=analyticsTotals(analyticsPeriodData(year,i+1));return {name,month:i+1,income:data.income,expense:data.expense}});
  const max=Math.max(1,...rows.flatMap(x=>[x.income,x.expense]));
  document.getElementById('monthlyBars').innerHTML=rows.map(x=>'<button class="chart-month '+(month===String(x.month).padStart(2,'0')?'active':'')+'" onclick="document.getElementById(\'analyticsMonth\').value=\''+String(x.month).padStart(2,'0')+'\';renderAnalytics()"><span class="month-name">'+x.name.slice(0,3)+'</span><span class="month-bars"><span class="bar"><i style="width:'+x.income/max*100+'%;background:var(--green)"></i></span><span class="bar"><i style="width:'+x.expense/max*100+'%;background:var(--red)"></i></span></span><span class="chart-values">'+money(x.income)+'<br>'+money(x.expense)+'</span></button>').join('');
+ renderSmartInsights(list,year,month);
 }
+
+function smartInsight(title,detail,kind='info'){
+ const color=kind==='good'?'var(--green)':kind==='warn'?'var(--amber)':kind==='bad'?'var(--red)':'var(--blue)';
+ return '<div class="item" style="align-items:flex-start"><span style="width:9px;height:9px;border-radius:50%;background:'+color+';margin-top:7px;flex:0 0 9px"></span><div class="item-main"><div class="item-title">'+esc(title)+'</div><div class="item-meta" style="white-space:normal">'+esc(detail)+'</div></div></div>';
+}
+function smartMedian(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return 0;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
+function renderSmartInsights(list,year,month){
+ const host=document.getElementById('smartInsights');if(!host)return;
+ const expenses=list.filter(t=>t.type==='expense'&&Number(t.amount)>0),insights=[];
+ if(!expenses.length){host.innerHTML='<div class="empty">За выбранный период пока нет расходов для анализа.</div>';return}
+ const catTotals={},samples={};
+ expenses.forEach(t=>{const c=t.category||'Без категории';catTotals[c]=(catTotals[c]||0)+Number(t.amount);(samples[c]||(samples[c]=[])).push(Number(t.amount))});
+ const cats=Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
+ if(month){
+  const m=Number(month),py=m===1?year-1:year,pm=m===1?12:m-1,prev={};
+  analyticsPeriodData(py,pm).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Без категории';prev[c]=(prev[c]||0)+Number(t.amount||0)});
+  const changes=cats.map(([c,v])=>({c,v,old:prev[c]||0,d:v-(prev[c]||0)})).filter(x=>x.d>0&&x.old>0).sort((a,b)=>b.d-a.d);
+  if(changes.length){const x=changes[0];insights.push(smartInsight('Сильнее всего выросла категория «'+x.c+'»','На '+money(x.d)+' больше предыдущего месяца ('+(x.d/x.old*100).toFixed(0)+'%).','warn'))}
+  else if(Object.keys(prev).length)insights.push(smartInsight('Резкого роста по категориям не найдено','Сравнение выполнено с предыдущим календарным месяцем.','good'));
+ }
+ const unusual=[];
+ Object.entries(samples).forEach(([c,values])=>{if(values.length<3)return;const med=smartMedian(values);values.forEach(v=>{if(med>0&&v>=med*2)unusual.push({c,v,ratio:v/med})})});
+ unusual.sort((a,b)=>b.ratio-a.ratio);
+ if(unusual.length)insights.push(smartInsight('Есть необычно крупные покупки',unusual.slice(0,3).map(x=>x.c+': '+money(x.v)+' — примерно в '+x.ratio.toFixed(1).replace('.',',')+' раза выше типичной траты.').join(' '),'warn'));
+ else insights.push(smartInsight('Необычные траты не выявлены','Для сравнения нужна повторяемость расходов в одной категории.','good'));
+ const days={};expenses.forEach(t=>{if(t.date)days[t.date]=(days[t.date]||0)+Number(t.amount)});
+ const topDays=Object.entries(days).sort((a,b)=>b[1]-a[1]).slice(0,2);
+ if(topDays.length)insights.push(smartInsight('Самые затратные дни',topDays.map(([d,v])=>fmtDate(d)+': '+money(v)).join(' · ')));
+ const repeats={};expenses.forEach(t=>{const k=(t.title||t.category||'Расход').trim().toLocaleLowerCase('ru');if(!repeats[k])repeats[k]={title:t.title||t.category||'Расход',amounts:[],dates:new Set()};repeats[k].amounts.push(Number(t.amount));repeats[k].dates.add(t.date)});
+ const repeated=Object.values(repeats).filter(x=>x.dates.size>=2).sort((a,b)=>b.dates.size-a.dates.size).slice(0,3);
+ if(repeated.length)insights.push(smartInsight('Похожие повторяющиеся траты',repeated.map(x=>x.title+' — '+x.dates.size+' раза, в среднем '+money(x.amounts.reduce((a,v)=>a+v,0)/x.amounts.length)).join('; ')));
+ const now=new Date(),selectedMonth=month?Number(month):now.getMonth()+1,isCurrent=Number(year)===now.getFullYear()&&selectedMonth===now.getMonth()+1;
+ if(isCurrent){const spent=expenses.reduce((a,t)=>a+Number(t.amount),0),elapsed=Math.max(1,now.getDate()),daysIn=new Date(Number(year),selectedMonth,0).getDate(),forecast=spent/elapsed*daysIn;insights.push(smartInsight('Прогноз до конца месяца','При сохранении текущего темпа расходы составят около '+money(forecast)+'. Уже потрачено '+money(spent)+'.'))}
+ else if(month)insights.push(smartInsight('Итог расходов за месяц',money(expenses.reduce((a,t)=>a+Number(t.amount),0))+' за завершённый или будущий период. Прогноз не строится.'));
+ else insights.push(smartInsight('Расходы за год',money(expenses.reduce((a,t)=>a+Number(t.amount),0))+' за выбранный год. Выберите месяц, чтобы увидеть прогноз.'));
+ const total=expenses.reduce((a,t)=>a+Number(t.amount),0);
+ if(cats.length){const [c,v]=cats[0],share=total?v/total*100:0;insights.push(smartInsight('Главная статья расходов','«'+c+'» занимает '+share.toFixed(0)+'% всех расходов периода.'+(share>=35?' Стоит проверить возможность оптимизации.':''),share>=35?'warn':'good'))}
+ host.innerHTML=insights.join('');
+}
+
 function goalDialog(g=null){openModal(g?'Изменить цель':'Новая цель',`<div class="formgrid">${field('Название','gName',g?.name||'')}${field('Целевая сумма, ₽','gTarget',g?.target||'','number')}${field('Уже накоплено, ₽','gSaved',g?.saved||'','number')}${field('Желаемый срок','gDate',g?.date||'','date')}</div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveGoal('${g?.id||''}')">Сохранить</button></div>`)}
 function saveGoal(id){let o={id:id||uid(),name:document.getElementById('gName').value.trim(),target:num(document.getElementById('gTarget').value),saved:num(document.getElementById('gSaved').value),date:document.getElementById('gDate').value};if(!o.name||o.target<=0)return alert('Укажите название и целевую сумму');let i=db.goals.findIndex(x=>x.id===id);if(i>=0)db.goals[i]=o;else db.goals.push(o);save();closeModal();renderGoals()}
 function renderGoals(){document.getElementById('goalsList').innerHTML=db.goals.map(g=>`<div class="card goal-card"><div class="section-title"><h3>${esc(g.name)}</h3><span class="pill">${g.date?fmtDate(g.date):'Без срока'}</span></div><div class="value">${money(g.saved)}</div><div class="sub">из ${money(g.target)}</div><div class="progress"><i style="width:${Math.min(100,g.saved/g.target*100)}%"></i></div><div class="item goal-progress-row"><span>${Math.min(100,Math.round(g.saved/g.target*100))}% выполнено</span><b>${money(Math.max(0,g.target-g.saved))} осталось</b></div><div class="actions goal-actions"><button class="btn small" onclick="goalDialog(db.goals.find(x=>x.id==='${g.id}'))">Изменить</button><button class="btn small" onclick="contribute('${g.id}')">＋ Пополнить</button><button class="btn small danger" onclick="deleteGoal('${g.id}')">Удалить</button></div></div>`).join('')||'<div class="card empty">Создайте первую цель накоплений</div>'}
