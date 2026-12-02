@@ -122,7 +122,7 @@ document.getElementById('metrics').innerHTML=[['Баланс счетов',hidde
 let cats={};list.filter(t=>t.type==='expense').forEach(t=>cats[t.category||'Без категории']=(cats[t.category||'Без категории']||0)+Number(t.amount||0));
 let totalCats=Object.values(cats).reduce((a,v)=>a+v,0),max=Math.max(1,...Object.values(cats));
 document.getElementById('catPeriod').textContent=MONTHS[m];
-document.getElementById('categoryBars').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>`<div class="barrow home-category" role="button" tabindex="0" title="Показать операции: ${esc(k)}" onclick="showCategoryTransactions(decodeURIComponent('${encodeURIComponent(k).replace(/'/g,'%27')}'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showCategoryTransactions(decodeURIComponent('${encodeURIComponent(k).replace(/'/g,'%27')}'))}"><span>${esc(k)}</span><div class="bar"><i style="width:${v/max*100}%"></i></div><b>${money(v)}</b><small>${totalCats?Math.round(v/totalCats*100):0}%</small></div>`).join('')||'<div class="empty">Пока нет расходов</div>';
+document.getElementById('categoryBars').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>`<div class="barrow home-category" role="button" tabindex="0" title="Показать операции: ${esc(k)}" onclick="showAnalyticsCategoryTransactions(decodeURIComponent('${encodeURIComponent(k).replace(/'/g,'%27')}'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showCategoryTransactions(decodeURIComponent('${encodeURIComponent(k).replace(/'/g,'%27')}'))}"><span>${esc(k)}</span><div class="bar"><i style="width:${v/max*100}%"></i></div><b>${money(v)}</b><small>${totalCats?Math.round(v/totalCats*100):0}%</small></div>`).join('')||'<div class="empty">Пока нет расходов</div>';
 document.getElementById('budgetPeriod').textContent=MONTHS[m];
 document.getElementById('budgetSummary').innerHTML=`<div class="item"><span>План на месяц <button class="btn small" style="padding:2px 7px;margin-left:5px" onclick="toggleHomeMetric('plan')" title="${hidden.plan?'Показать':'Скрыть'} план">${hidden.plan?'◉':'◌'}</button></span><b>${hidden.plan?'••••••':money(bud)}</b></div><div class="item"><span>Потрачено</span><b class="negative">${money(exp)}</b></div><div class="item"><span>Остаток <button class="btn small" style="padding:2px 7px;margin-left:5px" onclick="toggleBudgetBalance()" title="${db.hideBudgetBalance?'Показать':'Скрыть'} остаток">${db.hideBudgetBalance?'◉':'◌'}</button></span><b class="${bud-exp<0?'negative':'positive'}">${db.hideBudgetBalance?'••••••':money(bud-exp)}</b></div><div class="progress"><i style="width:${bud?Math.min(100,exp/bud*100):0}%"></i></div><div class="sub">${bud?Math.round(exp/bud*100)+'% бюджета использовано':'Задайте месячный бюджет в разделе «Бюджет»'}</div>`;
 document.getElementById('recent').innerHTML=[...txs()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(txHTML).join('')||'<div class="empty">Добавьте первую операцию</div>';
@@ -188,10 +188,11 @@ function analyticsChange(current,previous){
  const percent=previous>0?(diff>0?'+':'')+(diff/previous*100).toFixed(1).replace('.',',')+'%':(current>0?'нет базы для сравнения':'—');
  return {amount,percent,cls};
 }
-function analyticsCompareBlock(title,current,previous){
- const c=analyticsChange(current,previous);
+function analyticsCompareBlock(title,current,previous,invert=false){
+ const c=analyticsChange(current,previous);if(invert)c.cls=c.cls==='compare-up'?'compare-down':c.cls==='compare-down'?'compare-up':'';
  return '<div class="compare-card"><div class="label">'+title+'</div><strong class="'+c.cls+'">'+money(current)+'</strong><small>'+c.amount+' · '+c.percent+' к прошлому периоду</small></div>';
 }
+function showAnalyticsCategoryTransactions(category){showPage('transactions');const search=document.getElementById('txSearch'),month=document.getElementById('txMonth');if(search)search.value=category;if(month)month.value=document.getElementById('analyticsMonth')?.value||'';renderTransactions()}
 function renderAnalytics(){
  const month=document.getElementById('analyticsMonth')?.value||'',year=Number(db.selectedYear);
  const list=analyticsPeriodData(year,month),tot=analyticsTotals(list),savings=tot.income>0?Math.round(tot.net/tot.income*100):null;
@@ -204,8 +205,8 @@ function renderAnalytics(){
  const prevYearData=analyticsTotals(analyticsPeriodData(year-1,month?Number(month):null));
  document.getElementById('comparisonPeriod').textContent=month?'Месяц к предыдущему':'Год к предыдущему';
  document.getElementById('analyticsCompare').innerHTML=month?
-  analyticsCompareBlock('Расходы · прошлый месяц',tot.expense,prevMonthData.expense)+analyticsCompareBlock('Доходы · прошлый месяц',tot.income,prevMonthData.income)+analyticsCompareBlock('Результат · прошлый месяц',tot.net,prevMonthData.net):
-  analyticsCompareBlock('Расходы · прошлый год',tot.expense,prevYearData.expense)+analyticsCompareBlock('Доходы · прошлый год',tot.income,prevYearData.income)+analyticsCompareBlock('Результат · прошлый год',tot.net,prevYearData.net);
+  analyticsCompareBlock('Расходы · прошлый месяц',tot.expense,prevMonthData.expense,true)+analyticsCompareBlock('Доходы · прошлый месяц',tot.income,prevMonthData.income)+analyticsCompareBlock('Результат · прошлый месяц',tot.net,prevMonthData.net):
+  analyticsCompareBlock('Расходы · прошлый год',tot.expense,prevYearData.expense,true)+analyticsCompareBlock('Доходы · прошлый год',tot.income,prevYearData.income)+analyticsCompareBlock('Результат · прошлый год',tot.net,prevYearData.net);
  const cats={};list.filter(t=>t.type==='expense').forEach(t=>{const k=t.category||'Прочее';cats[k]=(cats[k]||0)+(Number(t.amount)||0)});
  const entries=Object.entries(cats).sort((a,b)=>b[1]-a[1]),catTotal=entries.reduce((a,x)=>a+x[1],0),palette=['#6da8ff','#42d39a','#ff7181','#ffc56b','#a78bfa','#38bdf8','#fb923c','#e879f9','#94a3b8','#2dd4bf'];
  if(entries.length){
