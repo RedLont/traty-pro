@@ -127,7 +127,7 @@ let anchor=new Date();if(Number(db.selectedYear)!==anchor.getFullYear())anchor=n
 let upcoming=db.recurring.filter(r=>r.active!==false).map(r=>({rule:r,date:nextRecurringDate(r,anchor)})).filter(x=>x.date).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
 document.getElementById('upcoming').innerHTML=upcoming.map(x=>`<div class="item"><div class="item-main"><div class="item-title">${esc(x.rule.title)}</div><div class="item-meta">${fmtDate(x.date)} · ${esc(x.rule.frequency)} · ${esc(x.rule.category||'Без категории')}</div></div><b class="${x.rule.type==='income'?'positive':'negative'}">${x.rule.type==='income'?'+':'−'}${money(x.rule.amount)}</b></div>`).join('')||'<div class="empty">Нет предстоящих платежей</div>';
 }
-function showTransactionType(type){showPage('transactions');let s=document.getElementById('txType');if(s){s.value=type;renderTransactions()}}
+function showTransactionType(type){showPage('transactions');let s=document.getElementById('txType');if(s)s.value=type;let month=document.getElementById('txMonth');if(month)month.value=String(new Date().getMonth()+1).padStart(2,'0');renderTransactions()}
 function showCategoryTransactions(category){showPage('transactions');let s=document.getElementById('txSearch');if(s){s.value=category;renderTransactions()}}
 function nextRecurringDate(r,anchor){
 let start=new Date((r.startDate||dateISO())+'T12:00:00'),d=new Date(Math.max(start.getTime(),anchor.getTime()));if(start>new Date(Number(db.selectedYear),11,31,23,59,59))return null;
