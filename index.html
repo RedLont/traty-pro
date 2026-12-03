@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.29 — личные финансы</title>
+<title>Траты PRO 1.30 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -62,7 +62,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.29 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.30 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -98,6 +98,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
  <div class="heading"><div><h2>Аналитика</h2><div class="sub">Доходы, расходы и динамика выбранного года</div></div><select id="analyticsMonth" class="yearpick" onchange="renderAnalytics()"><option value="">Весь год</option></select></div>
  <div class="grid" id="analyticsMetrics"></div>
  <div class="card section"><div class="section-title"><h3>Сравнение периодов</h3><span class="pill" id="comparisonPeriod"></span></div><div id="analyticsCompare" class="compare-grid"></div></div>
+ <div class="card section"><div class="section-title"><h3>Изменение расходов по категориям</h3><span class="pill" id="categoryComparisonPeriod"></span></div><div class="sub">Сравнение с предыдущим месяцем или годом. Нажмите на категорию, чтобы открыть соответствующие операции.</div><div id="categoryComparison"></div></div>
  <div class="card section" id="inflationSection"><div class="section-title"><div><h3>Личная инфляция</h3><div class="sub">Изменение цен в вашей постоянной потребительской корзине</div></div><button class="btn small primary" onclick="inflationItemDialog()">＋ Позиция</button></div><div id="inflationSummary"></div><div class="section" id="inflationTrendSection"><div class="section-title"><h3>Динамика по месяцам</h3><span class="pill">Год к году</span></div><div id="inflationTrend"></div></div><div id="inflationItems" class="list" style="margin-top:12px"></div></div>
  <div class="split section"><div class="card"><h3>Структура расходов</h3><div id="analyticsCats"></div></div><div class="card"><h3>Доходы и расходы по месяцам</h3><div class="sub">Нажмите на месяц, чтобы посмотреть его подробнее</div><div id="monthlyBars"></div><div class="chart-legend"><span><i class="legend-income"></i> Доходы</span><span><i class="legend-expense"></i> Расходы</span></div>
  <div class="card section"><div class="section-title"><h3>Умная аналитика</h3><span class="pill">Автоматические выводы</span></div><div class="sub">Выводы формируются по операциям выбранного периода. При небольшом количестве данных некоторые показатели могут быть недоступны.</div><div id="smartInsights" class="list" style="margin-top:12px"></div></div></div></div>
@@ -283,6 +284,20 @@ function analyticsCompareBlock(title,current,previous,invert=false){
  const c=analyticsChange(current,previous);if(invert)c.cls=c.cls==='compare-up'?'compare-down':c.cls==='compare-down'?'compare-up':'';
  return '<div class="compare-card"><div class="label">'+title+'</div><strong class="'+c.cls+'">'+money(current)+'</strong><small>'+c.amount+' · '+c.percent+' к прошлому периоду</small></div>';
 }
+function renderCategoryComparison(currentList,previousList,label){
+ const host=document.getElementById('categoryComparison');if(!host)return;
+ const totals=items=>{const out={};items.filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Без категории';out[c]=(out[c]||0)+Number(t.amount||0)});return out};
+ const current=totals(currentList),previous=totals(previousList),names=[...new Set([...Object.keys(current),...Object.keys(previous)])];
+ if(!names.length){host.innerHTML='<div class="empty">Нет расходов для сравнения категорий.</div>';return}
+ const rows=names.map(name=>({name,current:current[name]||0,previous:previous[name]||0,diff:(current[name]||0)-(previous[name]||0)})).sort((a,b)=>b.diff-a.diff||b.current-a.current);
+ document.getElementById('categoryComparisonPeriod').textContent=label;
+ host.innerHTML='<div class="list">'+rows.map(x=>{
+  const pct=x.previous>0?(x.diff>0?'+':'')+(x.diff/x.previous*100).toFixed(1).replace('.',',')+'%':(x.current>0?'нет базы':'—');
+  const diff=(x.diff>0?'+':x.diff<0?'−':'')+money(Math.abs(x.diff));
+  const cls=x.diff>0?'negative':x.diff<0?'positive':'muted';
+  return '<button class="item" style="width:100%;text-align:left;background:transparent;border:0;cursor:pointer" onclick="showAnalyticsCategoryTransactions(decodeURIComponent(\''+encodeURIComponent(x.name)+'\'))"><span class="item-main"><b>'+esc(x.name)+'</b><span class="item-meta">Сейчас: '+money(x.current)+' · Было: '+money(x.previous)+'</span></span><span style="text-align:right"><b class="'+cls+'">'+diff+'</b><span class="item-meta" style="display:block">'+pct+'</span></span></button>';
+ }).join('')+'</div>';
+}
 function showAnalyticsCategoryTransactions(category){showPage('transactions');const search=document.getElementById('txSearch'),month=document.getElementById('txMonth');if(search)search.value=category;if(month)month.value=document.getElementById('analyticsMonth')?.value||'';renderTransactions()}
 function renderAnalytics(){
  const month=document.getElementById('analyticsMonth')?.value||'',year=Number(db.selectedYear);
@@ -299,6 +314,7 @@ function renderAnalytics(){
  document.getElementById('analyticsCompare').innerHTML=month?
   analyticsCompareBlock('Расходы · прошлый месяц',compareCurrent.expense,prevMonthData.expense,true)+analyticsCompareBlock('Доходы · прошлый месяц',compareCurrent.income,prevMonthData.income)+analyticsCompareBlock('Результат · прошлый месяц',compareCurrent.net,prevMonthData.net):
   analyticsCompareBlock('Расходы · прошлый год',tot.expense,prevYearData.expense,true)+analyticsCompareBlock('Доходы · прошлый год',tot.income,prevYearData.income)+analyticsCompareBlock('Результат · прошлый год',tot.net,prevYearData.net);
+ renderCategoryComparison(month?comparison.current:list,month?comparison.previous:analyticsPeriodData(year-1,null),month?(comparison.days?'Месяц · '+comparison.days+' дн.':'К прошлому месяцу'):'К прошлому году');
  const cats={};list.filter(t=>t.type==='expense').forEach(t=>{const k=t.category||'Прочее';cats[k]=(cats[k]||0)+(Number(t.amount)||0)});
  const entries=Object.entries(cats).sort((a,b)=>b[1]-a[1]),catTotal=entries.reduce((a,x)=>a+x[1],0),palette=['#6da8ff','#42d39a','#ff7181','#ffc56b','#a78bfa','#38bdf8','#fb923c','#e879f9','#94a3b8','#2dd4bf'];
  if(entries.length){
