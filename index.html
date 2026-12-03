@@ -295,7 +295,7 @@ function renderCategoryComparison(currentList,previousList,label){
   const pct=x.previous>0?(x.diff>0?'+':'')+(x.diff/x.previous*100).toFixed(1).replace('.',',')+'%':(x.current>0?'нет базы':'—');
   const diff=(x.diff>0?'+':x.diff<0?'−':'')+money(Math.abs(x.diff));
   const cls=x.diff>0?'negative':x.diff<0?'positive':'muted';
-  return '<button class="item" style="width:100%;text-align:left;background:transparent;border:0;cursor:pointer" onclick="showAnalyticsCategoryTransactions(decodeURIComponent(\''+encodeURIComponent(x.name)+'\'))"><span class="item-main"><b>'+esc(x.name)+'</b><span class="item-meta">Сейчас: '+money(x.current)+' · Было: '+money(x.previous)+'</span></span><span style="text-align:right"><b class="'+cls+'">'+diff+'</b><span class="item-meta" style="display:block">'+pct+'</span></span></button>';
+  return '<button class="item" style="width:100%;text-align:left;background:transparent;border:0;cursor:pointer;align-items:flex-start" onclick="showAnalyticsCategoryTransactions(decodeURIComponent(\''+encodeURIComponent(x.name)+'\'))"><span class="item-main"><b>'+esc(x.name)+'</b><span class="item-meta" style="display:block;margin-top:4px">Сейчас: '+money(x.current)+'</span><span class="item-meta" style="display:block">Было: '+money(x.previous)+'</span></span><span style="text-align:right;flex:0 0 auto"><b class="'+cls+'">'+diff+'</b><span class="item-meta" style="display:block">'+pct+'</span></span></button>';
  }).join('')+'</div>';
 }
 function showAnalyticsCategoryTransactions(category){showPage('transactions');const search=document.getElementById('txSearch'),month=document.getElementById('txMonth');if(search)search.value=category;if(month)month.value=document.getElementById('analyticsMonth')?.value||'';renderTransactions()}
