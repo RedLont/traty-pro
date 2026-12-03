@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.26 — личные финансы</title>
+<title>Траты PRO 1.27 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -50,13 +50,19 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 .tx-summary-grid .value{font-size:clamp(16px,3vw,22px);overflow-wrap:anywhere}
 .tx-summary .sub{margin-top:10px}
 @media(max-width:600px){.tx-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px}.tx-filters>*{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.tx-filters>button:first-child,.tx-filters>input:not([type=date]),.tx-filters>#txCategory,.tx-filters>button:last-child{grid-column:1/-1}.tx-filters>select{width:100%;min-width:0}.tx-date{display:grid;grid-template-columns:minmax(0,1fr);grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}.tx-date input{display:block;width:100%;min-width:0;max-width:100%;inline-size:100%;min-inline-size:0;box-sizing:border-box;padding:12px 8px;font-size:16px;appearance:none;-webkit-appearance:none}.tx-filters>button:last-child{grid-column:1/-1;justify-self:stretch}.tx-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Saved transaction filter presets */
+.tx-presets{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;margin:0 0 12px}
+.tx-presets select{min-width:0;width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px}
+.tx-presets .btn{min-width:0;white-space:nowrap}
+@media(max-width:600px){.tx-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.tx-presets select{grid-column:1/-1}.tx-presets .btn{width:100%;white-space:normal}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.26 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.27 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -76,6 +82,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <section class="page" id="page-transactions">
  <div class="heading"><div><h2>Операции</h2><div class="sub">Единый журнал доходов, расходов и переводов</div></div><button class="btn primary" onclick="openTx()">＋ Добавить</button></div>
  <div class="toolbar tx-filters"><button class="btn" onclick="manageExpenseCategories()">＋ Категории расходов</button><input id="txSearch" placeholder="Поиск по названию, категории..." oninput="renderTransactions()"><select id="txType" onchange="renderTransactions()"><option value="">Все типы</option><option value="expense">Расходы</option><option value="income">Доходы</option><option value="transfer">Переводы</option></select><select id="txAccount" onchange="renderTransactions()"><option value="">Все счета</option></select><select id="txCategory" onchange="renderTransactions()"><option value="">Все категории</option></select><label class="tx-date">С даты<input id="txDateFrom" type="date" onchange="renderTransactions()"></label><label class="tx-date">По дату<input id="txDateTo" type="date" onchange="renderTransactions()"></label><button class="btn small" onclick="resetTxFilters()">Сбросить</button></div>
+ <div class="toolbar tx-presets"><select id="txPresetSelect" aria-label="Сохранённые фильтры"><option value="">Сохранённые наборы</option></select><button class="btn small" onclick="saveTxPreset()">Сохранить набор</button><button class="btn small" onclick="applyTxPreset()">Применить</button><button class="btn small danger" onclick="deleteTxPreset()">Удалить набор</button></div>
  <div class="card section tx-summary" id="txSummary"></div>
  <div class="card tablewrap"><table class="table"><thead><tr><th>Дата</th><th>Операция</th><th>Категория</th><th>Счёт</th><th>Сумма</th><th></th></tr></thead><tbody id="txRows"></tbody></table></div>
 </section>
@@ -215,6 +222,13 @@ let income=sum(rows,'income'),expense=sum(rows,'expense'),net=income-expense;
 let summary=document.getElementById('txSummary');if(summary)summary.innerHTML='<div class="grid tx-summary-grid"><div><div class="label">Доходы</div><div class="value positive">'+money(income)+'</div></div><div><div class="label">Расходы</div><div class="value negative">'+money(expense)+'</div></div><div><div class="label">Разница</div><div class="value '+(net<0?'negative':'positive')+'">'+money(net)+'</div></div><div><div class="label">Операций</div><div class="value">'+rows.length+'</div></div></div><div class="sub">Итоги рассчитаны по текущим фильтрам · переводы не включены в доходы и расходы</div>';
 document.getElementById('txRows').innerHTML=rows.map(t=>'<tr><td>'+fmtDate(t.date)+'<div class="muted">'+(t.createdAt?new Date(t.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'Время не записано')+'</div></td><td>'+esc(t.title||typeName(t.type))+'<div class="muted">'+typeName(t.type)+'</div></td><td>'+esc(t.category||'—')+'</td><td>'+esc(accName(t.accountId||t.fromId))+'</td><td class="'+(t.type==='income'?'positive':t.type==='expense'?'negative':'')+'">'+(t.type==='expense'?'−':t.type==='income'?'+':'')+money(t.amount)+'</td><td><div class="actions"><button class="btn small" onclick="editTx(\''+t.id+'\')">Изм.</button><button class="btn small danger" onclick="deleteTx(\''+t.id+'\')">×</button></div></td></tr>').join('')||'<tr><td colspan="6" class="empty">Операций не найдено</td></tr>'
 }
+function getTxPresets(){try{return JSON.parse(localStorage.getItem('traty_tx_filter_presets_v1')||'[]')}catch(e){return []}}
+function setTxPresets(items){try{localStorage.setItem('traty_tx_filter_presets_v1',JSON.stringify(items));return true}catch(e){alert('Не удалось сохранить набор фильтров в памяти браузера.');return false}}
+function refreshTxPresetSelect(selected=''){let el=document.getElementById('txPresetSelect');if(!el)return;let items=getTxPresets();el.innerHTML='<option value="">Сохранённые наборы</option>'+items.map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join('');if(selected!==''&&items[selected])el.value=String(selected)}
+function currentTxFilter(){return {search:document.getElementById('txSearch')?.value||'',type:document.getElementById('txType')?.value||'',account:document.getElementById('txAccount')?.value||'',category:document.getElementById('txCategory')?.value||'',from:document.getElementById('txDateFrom')?.value||'',to:document.getElementById('txDateTo')?.value||''}}
+function saveTxPreset(){let name=prompt('Название набора фильтров:');if(!name||!name.trim())return;let items=getTxPresets(),preset={name:name.trim(),filters:currentTxFilter()};let idx=items.findIndex(p=>p.name.toLowerCase()===preset.name.toLowerCase());if(idx>=0){if(!confirm('Набор с таким названием уже есть. Заменить его?'))return;items[idx]=preset}else{items.push(preset);idx=items.length-1}if(setTxPresets(items)){refreshTxPresetSelect(String(idx));alert('Набор фильтров сохранён.')}}
+function applyTxPreset(){let el=document.getElementById('txPresetSelect'),items=getTxPresets(),p=items[Number(el?.value)];if(!p){alert('Сначала выберите сохранённый набор.');return}let f=p.filters||{};[['txSearch','search'],['txType','type'],['txAccount','account'],['txCategory','category'],['txDateFrom','from'],['txDateTo','to']].forEach(([id,key])=>{let e=document.getElementById(id);if(e)e.value=f[key]||''});renderTransactions();refreshTxPresetSelect(el.value)}
+function deleteTxPreset(){let el=document.getElementById('txPresetSelect'),items=getTxPresets(),idx=Number(el?.value);if(!el?.value||!items[idx]){alert('Выберите набор, который нужно удалить.');return}if(!confirm('Удалить набор «'+items[idx].name+'»?'))return;items.splice(idx,1);if(setTxPresets(items))refreshTxPresetSelect()}
 function resetTxFilters(){['txSearch','txType','txAccount','txCategory','txDateFrom','txDateTo'].forEach(id=>{let e=document.getElementById(id);if(e)e.value=''});renderTransactions()}
 
 function editTx(id){let t=txs().find(x=>x.id===id);if(t?.debtId)return alert('Операция погашения связана с карточкой долга. Удалите её, чтобы автоматически пересчитать остаток.');if(t)openTx(t)}
