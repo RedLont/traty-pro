@@ -262,6 +262,17 @@ function analyticsPeriodData(year,month){
  return source.filter(t=>!month||t.date?.slice(5,7)===String(month).padStart(2,'0'));
 }
 function analyticsTotals(list){return {income:sum(list,'income'),expense:sum(list,'expense'),count:list.length,net:sum(list,'income')-sum(list,'expense')}}
+function analyticsComparisonData(year,month){
+ const m=Number(month),now=new Date(),current=analyticsPeriodData(year,m);
+ const py=m===1?year-1:year,pm=m===1?12:m-1;
+ let previous=analyticsPeriodData(py,pm);
+ if(Number(year)===now.getFullYear()&&m===now.getMonth()+1){
+  const days=Math.min(now.getDate(),new Date(py,pm,0).getDate());
+  const throughDay=list=>list.filter(t=>Number(t.date?.slice(8,10))<=days);
+  return {current:throughDay(current),previous:throughDay(previous),days};
+ }
+ return {current,previous,days:null};
+}
 function analyticsChange(current,previous){
  const diff=current-previous,cls=diff>0?'compare-up':diff<0?'compare-down':'';
  const amount=(diff>0?'+':diff<0?'−':'')+money(Math.abs(diff));
@@ -280,12 +291,13 @@ function renderAnalytics(){
   ['Доходы',money(tot.income),'positive'],['Расходы',money(tot.expense),'negative'],['Чистый результат',money(tot.net),tot.net>=0?'positive':'negative'],
   ['Доля сбережений',savings===null?'—':savings+'%',savings!==null&&savings<0?'negative':'blue'],['Операции',String(tot.count),'']
  ].map(x=>'<div class="card metric"><div class="label">'+x[0]+'</div><div class="value '+x[2]+'">'+x[1]+'</div></div>').join('');
- const previousMonth=month?Number(month)-1:0,prevMonthYear=previousMonth===0?year-1:year,prevMonth=previousMonth===0?12:previousMonth;
- const prevMonthData=analyticsTotals(analyticsPeriodData(prevMonthYear,prevMonth));
+ const comparison=month?analyticsComparisonData(year,month):null;
+ const compareCurrent=month?analyticsTotals(comparison.current):tot;
+ const prevMonthData=month?analyticsTotals(comparison.previous):null;
  const prevYearData=analyticsTotals(analyticsPeriodData(year-1,month?Number(month):null));
- document.getElementById('comparisonPeriod').textContent=month?'Месяц к предыдущему':'Год к предыдущему';
+ document.getElementById('comparisonPeriod').textContent=month?(comparison.days?'С начала месяца · '+comparison.days+' дн.':'Месяц к предыдущему'):'Год к предыдущему';
  document.getElementById('analyticsCompare').innerHTML=month?
-  analyticsCompareBlock('Расходы · прошлый месяц',tot.expense,prevMonthData.expense,true)+analyticsCompareBlock('Доходы · прошлый месяц',tot.income,prevMonthData.income)+analyticsCompareBlock('Результат · прошлый месяц',tot.net,prevMonthData.net):
+  analyticsCompareBlock('Расходы · прошлый месяц',compareCurrent.expense,prevMonthData.expense,true)+analyticsCompareBlock('Доходы · прошлый месяц',compareCurrent.income,prevMonthData.income)+analyticsCompareBlock('Результат · прошлый месяц',compareCurrent.net,prevMonthData.net):
   analyticsCompareBlock('Расходы · прошлый год',tot.expense,prevYearData.expense,true)+analyticsCompareBlock('Доходы · прошлый год',tot.income,prevYearData.income)+analyticsCompareBlock('Результат · прошлый год',tot.net,prevYearData.net);
  const cats={};list.filter(t=>t.type==='expense').forEach(t=>{const k=t.category||'Прочее';cats[k]=(cats[k]||0)+(Number(t.amount)||0)});
  const entries=Object.entries(cats).sort((a,b)=>b[1]-a[1]),catTotal=entries.reduce((a,x)=>a+x[1],0),palette=['#6da8ff','#42d39a','#ff7181','#ffc56b','#a78bfa','#38bdf8','#fb923c','#e879f9','#94a3b8','#2dd4bf'];
@@ -387,14 +399,16 @@ function smartInsight(title,detail,kind='info'){
 function smartMedian(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return 0;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
 function renderSmartInsights(list,year,month){
  const host=document.getElementById('smartInsights');if(!host)return;
- const expenses=list.filter(t=>t.type==='expense'&&Number(t.amount)>0),insights=[];
+ const comparison=month?analyticsComparisonData(year,month):null;
+ const insightList=month&&comparison.days?comparison.current:list;
+ const expenses=insightList.filter(t=>t.type==='expense'&&Number(t.amount)>0),insights=[];
  if(!expenses.length){host.innerHTML='<div class="empty">За выбранный период пока нет расходов для анализа.</div>';return}
  const catTotals={},samples={};
  expenses.forEach(t=>{const c=t.category||'Без категории';catTotals[c]=(catTotals[c]||0)+Number(t.amount);(samples[c]||(samples[c]=[])).push(Number(t.amount))});
  const cats=Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
  if(month){
-  const m=Number(month),py=m===1?year-1:year,pm=m===1?12:m-1,prev={};
-  analyticsPeriodData(py,pm).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Без категории';prev[c]=(prev[c]||0)+Number(t.amount||0)});
+  const prev={};
+  (comparison?comparison.previous:analyticsComparisonData(year,month).previous).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Без категории';prev[c]=(prev[c]||0)+Number(t.amount||0)});
   const changes=cats.map(([c,v])=>({c,v,old:prev[c]||0,d:v-(prev[c]||0)})).filter(x=>x.d>0&&x.old>0).sort((a,b)=>b.d-a.d);
   if(changes.length){const x=changes[0];insights.push(smartInsight('Сильнее всего выросла категория «'+x.c+'»','На '+money(x.d)+' больше предыдущего месяца ('+(x.d/x.old*100).toFixed(0)+'%).','warn'))}
   else if(Object.keys(prev).length)insights.push(smartInsight('Резкого роста по категориям не найдено','Сравнение выполнено с предыдущим календарным месяцем.','good'));
