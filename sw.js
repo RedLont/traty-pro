@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-24-network';
+const CACHE='traty-pro-v1-25-network';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
