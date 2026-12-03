@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.34 — личные финансы</title>
+<title>Траты PRO 1.35 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -87,7 +87,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.34 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.35 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -105,7 +105,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
  </div>
 </section>
 <section class="page" id="page-transactions">
- <div class="heading"><div><h2>Операции</h2><div class="sub">Единый журнал доходов, расходов и переводов</div></div><div class="actions"><button class="btn" onclick="openReceiptScanner()">▧ Сканировать чек</button><button class="btn primary" onclick="openTx()">＋ Добавить</button></div></div>
+ <div class="heading"><div><h2>Операции</h2><div class="sub">Единый журнал доходов, расходов и переводов</div></div><div class="actions"><button class="btn" onclick="openReceiptScanner()">▧ Сканировать чек</button><button class="btn" onclick="openCodeScanner()">▦ Штрихкод / QR</button><button class="btn primary" onclick="openTx()">＋ Добавить</button></div></div>
  <div class="toolbar tx-filters"><button class="btn" onclick="manageExpenseCategories()">＋ Категории расходов</button><input id="txSearch" placeholder="Поиск по названию, категории..." oninput="renderTransactions()"><select id="txType" onchange="renderTransactions()"><option value="">Все типы</option><option value="expense">Расходы</option><option value="income">Доходы</option><option value="transfer">Переводы</option></select><select id="txAccount" onchange="renderTransactions()"><option value="">Все счета</option></select><select id="txCategory" onchange="renderTransactions()"><option value="">Все категории</option></select><label class="tx-date">С даты<input id="txDateFrom" type="date" onchange="renderTransactions()"></label><label class="tx-date">По дату<input id="txDateTo" type="date" onchange="renderTransactions()"></label><button class="btn small" onclick="resetTxFilters()">Сбросить</button></div>
  <div class="toolbar tx-presets"><select id="txPresetSelect" aria-label="Сохранённые фильтры"><option value="">Сохранённые наборы</option></select><button class="btn small" onclick="saveTxPreset()">Сохранить набор</button><button class="btn small" onclick="applyTxPreset()">Применить</button><button class="btn small danger" onclick="deleteTxPreset()">Удалить набор</button></div>
  <div class="card section tx-summary" id="txSummary"></div>
@@ -235,6 +235,80 @@ function removeExpenseCategory(index){
  if(!confirm(`Удалить категорию «${name}» из списка новых операций? Ранее сохранённые операции останутся без изменений.`))return;
  cats.splice(index,1);save();manageExpenseCategories();renderAll();
 }
+
+let codeReader=null,codeScanControls=null,codeScanBusy=false,lastScannedCode='';
+function openCodeScanner(){
+ const body='<div class="notice">Наведите камеру на штрихкод товара или QR-код. Для товарного штрихкода приложение попробует найти карточку продукта в каталоге. Цена покупки по коду обычно не определяется.</div>'+
+ '<div class="toolbar" style="flex-wrap:wrap"><button class="btn primary" onclick="startCodeCamera()">Включить камеру</button><label class="btn" for="codeImageInput">Считать с фото</label><input id="codeImageInput" type="file" accept="image/*" hidden onchange="scanCodeImage(this.files&&this.files[0])"></div>'+
+ '<video id="codeVideo" playsinline muted autoplay style="display:none;width:100%;max-height:42vh;object-fit:contain;background:#000;border-radius:14px"></video>'+
+ '<div id="codeStatus" class="sub" style="margin:10px 0">Камера включается только после нажатия кнопки.</div><div id="codeResult" class="card" style="display:none;margin-top:12px"></div>'+
+ '<div class="form-actions"><button class="btn" onclick="stopCodeCamera();closeModal()">Закрыть</button></div>';
+ openModal('Сканирование штрихкода / QR',body);
+}
+async function loadCodeReader(){
+ if(window.ZXing?.BrowserMultiFormatReader)return window.ZXing;
+ if(window.codeReaderLoading)return window.codeReaderLoading;
+ window.codeReaderLoading=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';script.async=true;
+  script.onload=()=>window.ZXing?.BrowserMultiFormatReader?resolve(window.ZXing):reject(new Error('Библиотека сканирования не загрузилась'));
+  script.onerror=()=>reject(new Error('Не удалось загрузить сканер. Проверьте интернет-соединение.'));
+  document.head.appendChild(script);
+ });
+ try{return await window.codeReaderLoading}catch(e){window.codeReaderLoading=null;throw e}
+}
+function stopCodeCamera(){
+ try{codeScanControls?.stop()}catch(e){} codeScanControls=null;
+ try{codeReader?.reset()}catch(e){}
+ const video=document.getElementById('codeVideo');if(video){video.pause();video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.style.display='none'}
+}
+async function startCodeCamera(){
+ const status=document.getElementById('codeStatus'),video=document.getElementById('codeVideo');
+ if(!navigator.mediaDevices?.getUserMedia){if(status)status.textContent='Браузер не предоставляет доступ к камере. Попробуйте выбрать фотографию с кодом.';return}
+ try{
+  stopCodeCamera();if(status)status.textContent='Загружаем сканер…';
+  const ZX=await loadCodeReader();codeReader=new ZX.BrowserMultiFormatReader();video.style.display='block';
+  codeScanControls=await codeReader.decodeFromVideoDevice(undefined,video,(result,error,controls)=>{
+   if(result&&!codeScanBusy){codeScanControls=controls;handleScannedCode(result.getText())}
+  });
+  if(status)status.textContent='Наведите камеру на код и удерживайте телефон неподвижно.';
+ }catch(e){if(status)status.textContent='Не удалось запустить камеру: '+(e.message||e)+'. Проверьте разрешение камеры или выберите фото.';stopCodeCamera()}
+}
+async function scanCodeImage(file){
+ if(!file)return;const status=document.getElementById('codeStatus');if(status)status.textContent='Распознаём код на изображении…';
+ try{const ZX=await loadCodeReader();codeReader=new ZX.BrowserMultiFormatReader();const url=URL.createObjectURL(file);
+  try{const result=await codeReader.decodeFromImageUrl(url);await handleScannedCode(result.getText())}
+  finally{URL.revokeObjectURL(url);try{codeReader.reset()}catch(e){}}
+ }catch(e){if(status)status.textContent='Код не найден на фото. Попробуйте сделать снимок чётче.'}
+}
+function isLikelyProductCode(value){return /^\d{8,14}$/.test(String(value||'').trim())}
+async function handleScannedCode(raw){
+ if(codeScanBusy)return;codeScanBusy=true;lastScannedCode=String(raw||'').trim();stopCodeCamera();
+ const status=document.getElementById('codeStatus'),box=document.getElementById('codeResult');
+ if(status)status.textContent='Код считан. Проверяем информацию…';if(!box){codeScanBusy=false;return}box.style.display='block';
+ if(isLikelyProductCode(lastScannedCode)){
+  box.innerHTML='<div class="sub">Штрихкод: '+esc(lastScannedCode)+'</div><div style="margin-top:8px">Ищем товар в каталоге…</div>';
+  try{
+   const response=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(lastScannedCode)+'.json?fields=product_name,brands,quantity,categories,image_url');
+   if(!response.ok)throw Error('Каталог временно недоступен');
+   const data=await response.json(),p=data.product;
+   if(data.status===1&&p){
+    const name=[p.product_name,p.brands].filter(Boolean).join(' — ')||'Товар без названия';
+    const category=receiptGuessCategory(name+' '+(p.categories||''));
+    box.innerHTML='<div class="item-title">'+esc(name)+'</div><div class="item-meta">'+esc(p.quantity||'')+' · '+esc(p.categories||'')+'</div><div class="sub" style="margin-top:8px">Штрихкод: '+esc(lastScannedCode)+' · Категория-подсказка: '+esc(category)+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromCode('+JSON.stringify(name)+','+JSON.stringify(category)+')">Добавить расход</button></div><div class="sub">Данные товара из каталога Open Food Facts. Цена и дата покупки не получены.</div>';
+   }else{box.innerHTML='<div class="item-title">Товар не найден в каталоге</div><div class="item-meta">Штрихкод: '+esc(lastScannedCode)+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromCode('+JSON.stringify('Товар по штрихкоду '+lastScannedCode)+',\\'Прочее\\')">Ввести покупку</button></div>'}
+  }catch(e){box.innerHTML='<div class="item-title">Не удалось получить карточку товара</div><div class="item-meta">Штрихкод: '+esc(lastScannedCode)+'</div><div class="sub">Можно продолжить вручную. '+esc(e.message||'')+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromCode('+JSON.stringify('Товар по штрихкоду '+lastScannedCode)+',\\'Прочее\\')">Ввести покупку</button></div>'}
+ }else{
+  const safeUrl=/^https?:\/\//i.test(lastScannedCode);
+  box.innerHTML='<div class="item-title">QR-код считан</div><div class="item-meta" style="overflow-wrap:anywhere">'+esc(lastScannedCode)+'</div><div class="notice" style="margin-top:10px">'+(safeUrl?'Это ссылка. Проверьте адрес перед открытием.':'QR содержит текст или данные, но не распознан как карточка товара.')+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать данные</button>'+(safeUrl?'<button class="btn" onclick="window.open('+JSON.stringify(lastScannedCode)+',\\'_blank\\',\\'noopener\\')">Открыть ссылку</button>':'')+'<button class="btn primary" onclick="createExpenseFromCode(\\'Покупка по QR-коду\\',\\'Прочее\\')">Создать расход</button></div>';
+ }
+ if(status)status.textContent='Сканирование завершено. При необходимости можно закрыть окно и считать следующий код.';codeScanBusy=false;
+}
+function copyScannedCode(){if(lastScannedCode)navigator.clipboard?.writeText(lastScannedCode).then(()=>toast('Код скопирован')).catch(()=>alert(lastScannedCode))}
+function createExpenseFromCode(name,category){
+ const cat=(db.categories.expense||[]).includes(category)?category:(db.categories.expense||[]).find(x=>x==='Прочее')||(db.categories.expense||[])[0]||'Прочее';
+ stopCodeCamera();closeModal();openTx({type:'expense',title:name,category:cat,note:'Штрихкод / QR: '+lastScannedCode});
+}
+
 function receiptStatus(message){const el=document.getElementById('receiptStatus');if(el)el.textContent=message}
 function receiptProgress(value){const bar=document.getElementById('receiptProgressBar');if(bar)bar.style.width=Math.max(0,Math.min(100,value))+'%'}
 function openReceiptScanner(){
