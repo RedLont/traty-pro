@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.24 — личные финансы</title>
+<title>Траты PRO 1.25 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -49,14 +49,14 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 .tx-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .tx-summary-grid .value{font-size:clamp(16px,3vw,22px);overflow-wrap:anywhere}
 .tx-summary .sub{margin-top:10px}
-@media(max-width:600px){.tx-filters>*{flex:1 1 calc(50% - 8px);min-width:0}.tx-filters>button:first-child{flex:1 1 100%}.tx-filters input:not([type=date]){flex:1 1 100%}.tx-date{flex:1 1 calc(50% - 8px)}.tx-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tx-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px}.tx-filters>*{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.tx-filters>button:first-child,.tx-filters>input:not([type=date]),.tx-filters>#txCategory,.tx-filters>button:last-child{grid-column:1/-1}.tx-filters>select{width:100%;min-width:0}.tx-date{width:100%;min-width:0;box-sizing:border-box}.tx-date input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:12px 8px}.tx-filters>button:last-child{justify-self:stretch}.tx-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.24 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.25 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
