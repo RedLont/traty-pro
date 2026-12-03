@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.33 — личные финансы</title>
+<title>Траты PRO 1.34 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -70,6 +70,16 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 .modal.receipt-modal .form-actions{position:sticky;bottom:-4px;z-index:2;background:var(--panel);padding:12px 0 4px;margin-top:12px}
 @media(max-width:600px){.modal.receipt-modal{width:100%;height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);border-radius:16px;padding:14px}.modal.receipt-modal .receipt-text{height:40vh;min-height:220px}}
 .receipt-file{display:block;width:100%;padding:12px;border:1px dashed var(--line);border-radius:12px;background:var(--panel2);color:var(--text)}
+.receipt-review{display:grid;gap:10px;margin-top:14px}
+.receipt-review-row{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.receipt-review-row .field{min-width:0}.receipt-review-row .field input,.receipt-review-row .field select{width:100%;min-width:0;box-sizing:border-box}
+.receipt-review-row .receipt-item-name{grid-column:1/-1}
+.receipt-review-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.receipt-review-total{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--panel2);font-weight:700}
+.receipt-review-actions{display:flex;gap:8px;flex-wrap:wrap}
+.receipt-review .receipt-review-row .field label{font-size:12px}
+@media(max-width:600px){.receipt-review-row{grid-template-columns:minmax(0,1fr) 100px;padding:8px}.receipt-review-meta{grid-template-columns:1fr 1fr}}
+
 @media(max-width:600px){.heading .actions{display:grid;grid-template-columns:1fr 1fr}.heading .actions .btn{padding:9px 7px;font-size:12px}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -77,7 +87,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.33 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.34 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -228,7 +238,7 @@ function removeExpenseCategory(index){
 function receiptStatus(message){const el=document.getElementById('receiptStatus');if(el)el.textContent=message}
 function receiptProgress(value){const bar=document.getElementById('receiptProgressBar');if(bar)bar.style.width=Math.max(0,Math.min(100,value))+'%'}
 function openReceiptScanner(){
- const body='<div class="notice">Сделайте чёткое фото всего чека при хорошем освещении. Распознавание выполняется на устройстве; для первой загрузки модуля OCR потребуется интернет. На этом этапе мы извлекаем текст — операции пока не создаются.</div>'+
+ const body='<div class="notice">Сделайте чёткое фото всего чека. После распознавания нажмите «Разобрать текст»: приложение предложит позиции и категории. Проверьте их перед сохранением — автоматическое распознавание может ошибаться.</div>'+
  '<div class="toolbar" style="margin:12px 0;flex-wrap:wrap"><label class="btn primary" for="receiptCameraInput">Сделать фото</label><label class="btn" for="receiptGalleryInput">Выбрать из галереи</label></div>'+
  '<input class="receipt-file" id="receiptCameraInput" type="file" accept="image/*" capture="environment" hidden onchange="processReceiptImage(this.files&&this.files[0])">'+
  '<input class="receipt-file" id="receiptGalleryInput" type="file" accept="image/*" hidden onchange="processReceiptImage(this.files&&this.files[0])">'+
@@ -236,7 +246,8 @@ function openReceiptScanner(){
  '<div id="receiptStatus" class="sub" style="margin-top:10px">Сделайте снимок или выберите существующую фотографию чека.</div>'+
  '<div class="receipt-progress"><i id="receiptProgressBar"></i></div>'+
  '<label class="field" style="margin-top:12px"><span class="sub">Распознанный текст — его можно исправить вручную</span><textarea id="receiptText" class="receipt-text" placeholder="Здесь появится текст чека после распознавания"></textarea></label>'+
- '<div class="form-actions"><button class="btn" onclick="closeModal()">Закрыть</button><button class="btn" onclick="receiptRetry()">Распознать ещё раз</button></div>';
+ '<div class="form-actions"><button class="btn" onclick="closeModal()">Закрыть</button><button class="btn primary" onclick="parseReceiptText()">Разобрать текст</button></div>'+
+ '<div id="receiptReview" class="receipt-review"></div>';
  openModal('Сканирование чека',body);
  document.querySelector('#modalback .modal')?.classList.add('receipt-modal');
 }
@@ -257,6 +268,7 @@ async function processReceiptImage(file){
  const preview=document.getElementById('receiptPreview'),output=document.getElementById('receiptText');if(!preview||!output)return;
  if(window.receiptImageUrl)URL.revokeObjectURL(window.receiptImageUrl);
  window.receiptImageUrl=URL.createObjectURL(file);preview.src=window.receiptImageUrl;preview.style.display='block';output.value='';
+ document.getElementById('receiptReview').innerHTML='';
  receiptProgress(0);receiptStatus('Загружаем модуль распознавания…');
  try{
   const T=await loadReceiptOCR();receiptStatus('Подготавливаем русский и английский языки…');
@@ -264,11 +276,100 @@ async function processReceiptImage(file){
    if(m.status==='recognizing text'){receiptProgress(Math.round((m.progress||0)*100));receiptStatus('Распознаём текст чека… '+Math.round((m.progress||0)*100)+'%')}
    else if(m.status)receiptStatus(m.status==='loading language traineddata'?'Загружаем языковые данные…':m.status);
   }});
-  try{const result=await worker.recognize(file);output.value=(result.data.text||'').trim();receiptProgress(100);receiptStatus(output.value?'Распознавание завершено. Проверьте текст — некоторые цифры и названия могут распознаться неточно.':'Текст не найден. Попробуйте сфотографировать чек ровнее и при лучшем освещении.')}
+  try{const result=await worker.recognize(file);output.value=(result.data.text||'').trim();receiptProgress(100);receiptStatus(output.value?'Распознавание завершено. Теперь нажмите «Разобрать текст» и проверьте результат.':'Текст не найден. Попробуйте сфотографировать чек ровнее и при лучшем освещении.')}
   finally{await worker.terminate()}
  }catch(e){receiptStatus('Не удалось распознать чек: '+e.message);alert('Ошибка распознавания: '+e.message)}
 }
-function receiptRetry(){const file=document.getElementById('receiptFile')?.files?.[0];if(file)processReceiptImage(file);else alert('Сначала выберите фотографию чека.')}
+function receiptMoney(v){let x=Number(String(v||'').replace(/\s/g,'').replace(',','.'));return Number.isFinite(x)&&x>0?num(x):0}
+function receiptGuessCategory(name){
+ const n=String(name||'').toLocaleLowerCase('ru');
+ if(/молок|хлеб|сыр|мяс|куриц|рыб|овощ|фрукт|яблок|банан|яйц|масл|круп|рис|макарон|кофе|чай|сок|вода|йогурт|творог|колбас|продукт|шоколад|сахар|мук|картоф|томат|огурц/.test(n))return 'Продукты';
+ if(/шампун|мыл|порош|моющ|губк|чистящ|средств|туалетн|бумаг|салфет|пакет|стирк|кондиционер для белья/.test(n))return 'Бытовая химия';
+ if(/зубн|щетк|дезодорант|крем|бритв|гигиен|проклад|тампон|космет|парфюм/.test(n))return 'Личная гигиена';
+ if(/бензин|дизел|топлив|парковк|такси|проезд|метро|автобус/.test(n))return 'Транспорт';
+ if(/аптек|лекарств|таблет|витамин|медицин/.test(n))return 'Здоровье';
+ if(/кафе|ресторан|кофейня|обед|ланч/.test(n))return 'Кафе и рестораны';
+ return (db.categories.expense||CATS_EXP).includes('Прочее')?'Прочее':(db.categories.expense||CATS_EXP)[0];
+}
+function receiptDateFromText(text){
+ let m=String(text).match(/\b(20\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/);
+ if(m){let y=+m[1],mo=+m[2],d=+m[3];if(mo>=1&&mo<=12&&d>=1&&d<=31)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+ m=String(text).match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b/);
+ if(m){let d=+m[1],mo=+m[2],y=+m[3];if(mo>=1&&mo<=12&&d>=1&&d<=31)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+ return dateISO();
+}
+function parseReceiptText(){
+ const raw=document.getElementById('receiptText')?.value||'';
+ if(!raw.trim())return alert('Сначала распознайте чек или вставьте его текст.');
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),date=receiptDateFromText(raw);
+ const totalRe=/(?:итого|к оплате|всего|итог|total|сумма\s+покупки)[^\d]{0,18}(\d[\d\s]*[,.]\d{2}|\d{1,6})/i;
+ let total=0;for(const line of lines){const m=line.match(totalRe);if(m){total=receiptMoney(m[1]);if(total)break}}
+ const timeMatch=raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+ const skip=/(итого|к оплате|всего|сдача|наличн|безнал|карта|банковск|терминал|кассир|кассовый|чек\s*№|фн\b|фд\b|фп\b|инн\b|ндс|скидка|сумма\s+ндс|возврат|оплачено|total|subtotal|thank|спасибо|покупатель|адрес|тел\.|телефон|смена|приход|продажа|документ)/i;
+ const priceRe=/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:р\.?|руб\.?|₽)?\s*$/i,items=[];
+ for(const line of lines){
+  if(skip.test(line)||/\b20\d{2}[./-]\d{1,2}[./-]\d{1,2}\b/.test(line)||/\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/.test(line))continue;
+  const m=line.match(priceRe);if(!m)continue;
+  const amount=receiptMoney(m[1]);if(!amount)continue;
+  let name=line.slice(0,m.index).replace(/[\s*×xх\-:]+$/i,'').replace(/^\s*\d+[.)]?\s*/,'').trim();
+  if(name.length<2||/^\d+$/.test(name)||/^(?:цена|кол-во|количество|шт|вес)$/i.test(name))continue;
+  items.push({name:name.slice(0,100),amount,category:receiptGuessCategory(name)});
+ }
+ if(!items.length){receiptStatus('Не удалось уверенно выделить товарные строки. Проверьте OCR-текст.');return alert('Не удалось автоматически выделить товары. Проверьте распознанный текст.')}
+ const time=timeMatch?timeMatch[0]:'';
+ window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||''};
+ const review=document.getElementById('receiptReview');
+ review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. Проверьте названия, суммы и категории. Категории будут объединены в отдельные операции.</div>'+
+ '<div class="receipt-review-meta">'+field('Магазин','receiptStore','')+field('Дата покупки','receiptDate',date,'date')+'</div>'+
+ '<div class="receipt-review-meta">'+field('Время','receiptTime',time,'time')+selectField('Счёт','receiptAccount',db.accounts.map(a=>({value:a.id,label:a.name})),window.receiptDraft.accountId)+'</div>'+
+ '<div class="receipt-review-row"><div class="field receipt-item-name"><label>Итог чека, ₽ (если найден)</label><input id="receiptTotal" inputmode="decimal" value="'+(total||'')+'" placeholder="Не определён"></div></div>'+
+ '<div id="receiptItems">'+items.map((it,i)=>receiptItemHtml(it,i)).join('')+'</div>'+
+ '<div class="receipt-review-actions"><button class="btn" onclick="receiptAddItem()">＋ Добавить позицию</button><button class="btn primary" onclick="saveReceiptDraft()">Сохранить операции</button></div>'+
+ '<div id="receiptSum" class="receipt-review-total"></div>';
+ document.getElementById('receiptStore').value=guessReceiptStore(lines);
+ receiptUpdateSum();receiptStatus('Разбор завершён. Перед сохранением обязательно проверьте результат.');
+}
+function guessReceiptStore(lines){
+ for(const line of lines.slice(0,5)){if(line.length>2&&line.length<60&&!/\d{2,}/.test(line)&&!/(кассовый|чек|инн|адрес|телефон|магазин)/i.test(line))return line}
+ return '';
+}
+function receiptItemHtml(item,i){
+ const cats=db.categories.expense||CATS_EXP;
+ return '<div class="receipt-review-row" data-receipt-index="'+i+'"><div class="field receipt-item-name"><label>Позиция '+(i+1)+'</label><input class="receipt-name" value="'+esc(item.name)+'"></div><div class="field"><label>Категория</label><select class="receipt-category">'+cats.map(c=>'<option value="'+esc(c)+'" '+(c===item.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="field"><label>Сумма, ₽</label><input class="receipt-amount" inputmode="decimal" value="'+String(item.amount).replace(/"/g,'')+'"></div><div class="receipt-review-actions" style="grid-column:1/-1"><button class="btn small danger" onclick="receiptRemoveItem('+i+')">Удалить позицию</button></div></div>';
+}
+function receiptCollectItems(){
+ return [...document.querySelectorAll('#receiptItems .receipt-review-row')].map(row=>({name:row.querySelector('.receipt-name').value.trim(),category:row.querySelector('.receipt-category').value,amount:receiptMoney(row.querySelector('.receipt-amount').value)})).filter(x=>x.name&&x.amount>0);
+}
+function receiptUpdateSum(){
+ const items=receiptCollectItems(),sumItems=num(items.reduce((a,x)=>a+x.amount,0)),total=receiptMoney(document.getElementById('receiptTotal')?.value);
+ const el=document.getElementById('receiptSum');if(!el)return;
+ const diff=total?num(sumItems-total):null;
+ el.innerHTML='<span>Сумма позиций: '+money(sumItems)+'</span><span>'+(total?'Итог чека: '+money(total)+' · '+(Math.abs(diff)<0.01?'Сходится':'Разница: '+money(diff)):'Итог чека не определён')+'</span>';
+}
+function receiptAddItem(){
+ const wrap=document.getElementById('receiptItems');if(!wrap)return;
+ const i=wrap.querySelectorAll('.receipt-review-row').length;
+ wrap.insertAdjacentHTML('beforeend',receiptItemHtml({name:'Новая позиция',amount:0,category:(db.categories.expense||CATS_EXP)[0]},i));
+ receiptUpdateSum();
+}
+function receiptRemoveItem(i){
+ const rows=[...document.querySelectorAll('#receiptItems .receipt-review-row')];rows[i]?.remove();
+ [...document.querySelectorAll('#receiptItems .receipt-review-row')].forEach((row,n)=>{row.dataset.receiptIndex=n;row.querySelector('.receipt-item-name label').textContent='Позиция '+(n+1);row.querySelector('button').setAttribute('onclick','receiptRemoveItem('+n+')')});
+ receiptUpdateSum();
+}
+function saveReceiptDraft(){
+ const items=receiptCollectItems();if(!items.length)return alert('Добавьте хотя бы одну позицию с суммой.');
+ const date=document.getElementById('receiptDate').value;if(!date)return alert('Укажите дату покупки.');
+ const accountId=document.getElementById('receiptAccount').value;if(!accountId)return alert('Выберите счёт.');
+ const total=receiptMoney(document.getElementById('receiptTotal').value),sumItems=num(items.reduce((a,x)=>a+x.amount,0));
+ if(total&&Math.abs(total-sumItems)>0.01&&!confirm('Сумма позиций ('+money(sumItems)+') не совпадает с итогом чека ('+money(total)+'). Сохранить после проверки?'))return;
+ const store=document.getElementById('receiptStore').value.trim(),time=document.getElementById('receiptTime').value,groups={};
+ items.forEach(item=>{groups[item.category]=(groups[item.category]||0)+item.amount});
+ const now=new Date().toISOString();
+ Object.entries(groups).forEach(([category,amount])=>txs().push({id:uid(),type:'expense',amount:num(amount),date,title:store?'Покупка: '+store:'Покупка по чеку',category,accountId,note:'Импорт из чека'+(time?' · '+time:'')+' · '+items.filter(x=>x.category===category).map(x=>x.name).join(', '),createdAt:now,updatedAt:now}));
+ save();closeModal();renderAll();toast('Создано операций: '+Object.keys(groups).length);
+}
+function receiptRetry(){const file=document.getElementById('receiptCameraInput')?.files?.[0]||document.getElementById('receiptGalleryInput')?.files?.[0];if(file)processReceiptImage(file);else alert('Сначала выберите фотографию чека.')}
 function openTx(t=null){let type=t?.type||'expense',accOpts=db.accounts.map(a=>({value:a.id,label:a.name}));openModal(t?'Редактировать операцию':'Новая операция',`<div class="formgrid">${selectField('Тип операции','fType',[{value:'expense',label:'Расход'},{value:'income',label:'Доход'},{value:'transfer',label:'Перевод между счетами'}],type)}${field('Сумма, ₽','fAmount',t?.amount||'','text','inputmode="decimal" placeholder="Например 350+150"')}${field('Дата','fDate',t?.date||dateISO(),'date')}${field('Название / комментарий','fTitle',t?.title||'')}${selectField('Категория','fCategory',(type==='income'?db.categories.income:db.categories.expense).map(x=>({value:x,label:x})),t?.category||((type==='income'?db.categories.income:db.categories.expense)[0]))}${selectField('Счёт','fAccount',accOpts,t?.accountId||db.accounts[0]?.id)}<div class="field" id="toWrap" style="${type==='transfer'?'':'display:none'}"><label>На счёт</label><select id="fTo">${accOpts.map(o=>`<option value="${o.value}" ${o.value===t?.toId?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div><div class="field full"><label>Примечание</label><input id="fNote" value="${esc(t?.note||'')}"></div></div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveTx('${t?.id||''}')">Сохранить</button></div>`);document.getElementById('fType').onchange=e=>{let typ=e.target.value;document.getElementById('toWrap').style.display=typ==='transfer'?'':'none';let c=typ==='income'?db.categories.income:db.categories.expense;document.getElementById('fCategory').innerHTML=c.map(x=>`<option>${esc(x)}</option>`).join('')}}
 function saveTx(id){try{let type=document.getElementById('fType').value,amount=safeMath(document.getElementById('fAmount').value);if(amount<=0)throw Error('Сумма должна быть больше нуля');let accountId=document.getElementById('fAccount').value,toId=document.getElementById('fTo')?.value;if(type==='transfer'&&accountId===toId)throw Error('Выберите разные счета');let obj={id:id||uid(),type,amount,date:document.getElementById('fDate').value,title:document.getElementById('fTitle').value.trim(),category:type==='transfer'?'Перевод':document.getElementById('fCategory').value,accountId:type==='transfer'?undefined:accountId,fromId:type==='transfer'?accountId:undefined,toId:type==='transfer'?toId:undefined,note:document.getElementById('fNote').value,createdAt:(txs().find(x=>x.id===(id||''))?.createdAt)||new Date().toISOString(),updatedAt:new Date().toISOString()};if(!obj.date)throw Error('Укажите дату');let i=txs().findIndex(x=>x.id===obj.id);if(i>=0)txs()[i]=obj;else txs().push(obj);save();closeModal();renderAll()}catch(e){alert(e.message)}}
 function renderTransactions(){
