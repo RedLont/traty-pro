@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.30 — личные финансы</title>
+<title>Траты PRO 1.31 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -56,13 +56,21 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 .tx-presets select{min-width:0;width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px}
 .tx-presets .btn{min-width:0;white-space:nowrap}
 @media(max-width:600px){.tx-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.tx-presets select{grid-column:1/-1}.tx-presets .btn{width:100%;white-space:normal}}
+
+/* Receipt scanner */
+.receipt-preview{display:block;width:100%;max-height:260px;object-fit:contain;background:var(--bg);border:1px solid var(--line);border-radius:12px;margin:10px 0}
+.receipt-progress{height:8px;background:var(--panel2);border-radius:20px;overflow:hidden;margin:10px 0}
+.receipt-progress i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+.receipt-text{width:100%;min-height:180px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:11px;resize:vertical}
+.receipt-file{display:block;width:100%;padding:12px;border:1px dashed var(--line);border-radius:12px;background:var(--panel2);color:var(--text)}
+@media(max-width:600px){.heading .actions{display:grid;grid-template-columns:1fr 1fr}.heading .actions .btn{padding:9px 7px;font-size:12px}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.30 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.31 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -80,7 +88,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
  </div>
 </section>
 <section class="page" id="page-transactions">
- <div class="heading"><div><h2>Операции</h2><div class="sub">Единый журнал доходов, расходов и переводов</div></div><button class="btn primary" onclick="openTx()">＋ Добавить</button></div>
+ <div class="heading"><div><h2>Операции</h2><div class="sub">Единый журнал доходов, расходов и переводов</div></div><div class="actions"><button class="btn" onclick="openReceiptScanner()">▧ Сканировать чек</button><button class="btn primary" onclick="openTx()">＋ Добавить</button></div></div>
  <div class="toolbar tx-filters"><button class="btn" onclick="manageExpenseCategories()">＋ Категории расходов</button><input id="txSearch" placeholder="Поиск по названию, категории..." oninput="renderTransactions()"><select id="txType" onchange="renderTransactions()"><option value="">Все типы</option><option value="expense">Расходы</option><option value="income">Доходы</option><option value="transfer">Переводы</option></select><select id="txAccount" onchange="renderTransactions()"><option value="">Все счета</option></select><select id="txCategory" onchange="renderTransactions()"><option value="">Все категории</option></select><label class="tx-date">С даты<input id="txDateFrom" type="date" onchange="renderTransactions()"></label><label class="tx-date">По дату<input id="txDateTo" type="date" onchange="renderTransactions()"></label><button class="btn small" onclick="resetTxFilters()">Сбросить</button></div>
  <div class="toolbar tx-presets"><select id="txPresetSelect" aria-label="Сохранённые фильтры"><option value="">Сохранённые наборы</option></select><button class="btn small" onclick="saveTxPreset()">Сохранить набор</button><button class="btn small" onclick="applyTxPreset()">Применить</button><button class="btn small danger" onclick="deleteTxPreset()">Удалить набор</button></div>
  <div class="card section tx-summary" id="txSummary"></div>
@@ -210,6 +218,47 @@ function removeExpenseCategory(index){
  if(!confirm(`Удалить категорию «${name}» из списка новых операций? Ранее сохранённые операции останутся без изменений.`))return;
  cats.splice(index,1);save();manageExpenseCategories();renderAll();
 }
+function receiptStatus(message){const el=document.getElementById('receiptStatus');if(el)el.textContent=message}
+function receiptProgress(value){const bar=document.getElementById('receiptProgressBar');if(bar)bar.style.width=Math.max(0,Math.min(100,value))+'%'}
+function openReceiptScanner(){
+ const body='<div class="notice">Сделайте чёткое фото всего чека при хорошем освещении. Распознавание выполняется на устройстве; для первой загрузки модуля OCR потребуется интернет. На этом этапе мы извлекаем текст — операции пока не создаются.</div>'+
+ '<input class="receipt-file" id="receiptFile" type="file" accept="image/*" capture="environment" onchange="processReceiptImage(this.files&&this.files[0])">'+
+ '<img id="receiptPreview" class="receipt-preview" alt="Предпросмотр чека" style="display:none">'+
+ '<div id="receiptStatus" class="sub" style="margin-top:10px">Выберите фотографию или сделайте снимок чека.</div>'+
+ '<div class="receipt-progress"><i id="receiptProgressBar"></i></div>'+
+ '<label class="field" style="margin-top:12px"><span class="sub">Распознанный текст — его можно исправить вручную</span><textarea id="receiptText" class="receipt-text" placeholder="Здесь появится текст чека после распознавания"></textarea></label>'+
+ '<div class="form-actions"><button class="btn" onclick="closeModal()">Закрыть</button><button class="btn" onclick="receiptRetry()">Распознать ещё раз</button></div>';
+ openModal('Сканирование чека',body);
+}
+async function loadReceiptOCR(){
+ if(window.Tesseract)return window.Tesseract;
+ if(window.receiptOCRLoading)return window.receiptOCRLoading;
+ window.receiptOCRLoading=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.async=true;
+  script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error('Модуль распознавания не загрузился'));
+  script.onerror=()=>reject(new Error('Не удалось загрузить модуль OCR. Проверьте подключение к интернету.'));
+  document.head.appendChild(script);
+ });
+ try{return await window.receiptOCRLoading}catch(e){window.receiptOCRLoading=null;throw e}
+}
+async function processReceiptImage(file){
+ if(!file)return;
+ if(!file.type||!file.type.startsWith('image/'))return alert('Выберите изображение чека.');
+ const preview=document.getElementById('receiptPreview'),output=document.getElementById('receiptText');if(!preview||!output)return;
+ if(window.receiptImageUrl)URL.revokeObjectURL(window.receiptImageUrl);
+ window.receiptImageUrl=URL.createObjectURL(file);preview.src=window.receiptImageUrl;preview.style.display='block';output.value='';
+ receiptProgress(0);receiptStatus('Загружаем модуль распознавания…');
+ try{
+  const T=await loadReceiptOCR();receiptStatus('Подготавливаем русский и английский языки…');
+  const worker=await T.createWorker('rus+eng',1,{logger:m=>{
+   if(m.status==='recognizing text'){receiptProgress(Math.round((m.progress||0)*100));receiptStatus('Распознаём текст чека… '+Math.round((m.progress||0)*100)+'%')}
+   else if(m.status)receiptStatus(m.status==='loading language traineddata'?'Загружаем языковые данные…':m.status);
+  }});
+  try{const result=await worker.recognize(file);output.value=(result.data.text||'').trim();receiptProgress(100);receiptStatus(output.value?'Распознавание завершено. Проверьте текст — некоторые цифры и названия могут распознаться неточно.':'Текст не найден. Попробуйте сфотографировать чек ровнее и при лучшем освещении.')}
+  finally{await worker.terminate()}
+ }catch(e){receiptStatus('Не удалось распознать чек: '+e.message);alert('Ошибка распознавания: '+e.message)}
+}
+function receiptRetry(){const file=document.getElementById('receiptFile')?.files?.[0];if(file)processReceiptImage(file);else alert('Сначала выберите фотографию чека.')}
 function openTx(t=null){let type=t?.type||'expense',accOpts=db.accounts.map(a=>({value:a.id,label:a.name}));openModal(t?'Редактировать операцию':'Новая операция',`<div class="formgrid">${selectField('Тип операции','fType',[{value:'expense',label:'Расход'},{value:'income',label:'Доход'},{value:'transfer',label:'Перевод между счетами'}],type)}${field('Сумма, ₽','fAmount',t?.amount||'','text','inputmode="decimal" placeholder="Например 350+150"')}${field('Дата','fDate',t?.date||dateISO(),'date')}${field('Название / комментарий','fTitle',t?.title||'')}${selectField('Категория','fCategory',(type==='income'?db.categories.income:db.categories.expense).map(x=>({value:x,label:x})),t?.category||((type==='income'?db.categories.income:db.categories.expense)[0]))}${selectField('Счёт','fAccount',accOpts,t?.accountId||db.accounts[0]?.id)}<div class="field" id="toWrap" style="${type==='transfer'?'':'display:none'}"><label>На счёт</label><select id="fTo">${accOpts.map(o=>`<option value="${o.value}" ${o.value===t?.toId?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div><div class="field full"><label>Примечание</label><input id="fNote" value="${esc(t?.note||'')}"></div></div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveTx('${t?.id||''}')">Сохранить</button></div>`);document.getElementById('fType').onchange=e=>{let typ=e.target.value;document.getElementById('toWrap').style.display=typ==='transfer'?'':'none';let c=typ==='income'?db.categories.income:db.categories.expense;document.getElementById('fCategory').innerHTML=c.map(x=>`<option>${esc(x)}</option>`).join('')}}
 function saveTx(id){try{let type=document.getElementById('fType').value,amount=safeMath(document.getElementById('fAmount').value);if(amount<=0)throw Error('Сумма должна быть больше нуля');let accountId=document.getElementById('fAccount').value,toId=document.getElementById('fTo')?.value;if(type==='transfer'&&accountId===toId)throw Error('Выберите разные счета');let obj={id:id||uid(),type,amount,date:document.getElementById('fDate').value,title:document.getElementById('fTitle').value.trim(),category:type==='transfer'?'Перевод':document.getElementById('fCategory').value,accountId:type==='transfer'?undefined:accountId,fromId:type==='transfer'?accountId:undefined,toId:type==='transfer'?toId:undefined,note:document.getElementById('fNote').value,createdAt:(txs().find(x=>x.id===(id||''))?.createdAt)||new Date().toISOString(),updatedAt:new Date().toISOString()};if(!obj.date)throw Error('Укажите дату');let i=txs().findIndex(x=>x.id===obj.id);if(i>=0)txs()[i]=obj;else txs().push(obj);save();closeModal();renderAll()}catch(e){alert(e.message)}}
 function renderTransactions(){
