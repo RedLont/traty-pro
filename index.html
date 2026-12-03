@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.31 — личные финансы</title>
+<title>Траты PRO 1.32 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -70,7 +70,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.31 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.32 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -222,9 +222,11 @@ function receiptStatus(message){const el=document.getElementById('receiptStatus'
 function receiptProgress(value){const bar=document.getElementById('receiptProgressBar');if(bar)bar.style.width=Math.max(0,Math.min(100,value))+'%'}
 function openReceiptScanner(){
  const body='<div class="notice">Сделайте чёткое фото всего чека при хорошем освещении. Распознавание выполняется на устройстве; для первой загрузки модуля OCR потребуется интернет. На этом этапе мы извлекаем текст — операции пока не создаются.</div>'+
- '<input class="receipt-file" id="receiptFile" type="file" accept="image/*" capture="environment" onchange="processReceiptImage(this.files&&this.files[0])">'+
+ '<div class="toolbar" style="margin:12px 0;flex-wrap:wrap"><label class="btn primary" for="receiptCameraInput">Сделать фото</label><label class="btn" for="receiptGalleryInput">Выбрать из галереи</label></div>'+
+ '<input class="receipt-file" id="receiptCameraInput" type="file" accept="image/*" capture="environment" hidden onchange="processReceiptImage(this.files&&this.files[0])">'+
+ '<input class="receipt-file" id="receiptGalleryInput" type="file" accept="image/*" hidden onchange="processReceiptImage(this.files&&this.files[0])">'+
  '<img id="receiptPreview" class="receipt-preview" alt="Предпросмотр чека" style="display:none">'+
- '<div id="receiptStatus" class="sub" style="margin-top:10px">Выберите фотографию или сделайте снимок чека.</div>'+
+ '<div id="receiptStatus" class="sub" style="margin-top:10px">Сделайте снимок или выберите существующую фотографию чека.</div>'+
  '<div class="receipt-progress"><i id="receiptProgressBar"></i></div>'+
  '<label class="field" style="margin-top:12px"><span class="sub">Распознанный текст — его можно исправить вручную</span><textarea id="receiptText" class="receipt-text" placeholder="Здесь появится текст чека после распознавания"></textarea></label>'+
  '<div class="form-actions"><button class="btn" onclick="closeModal()">Закрыть</button><button class="btn" onclick="receiptRetry()">Распознать ещё раз</button></div>';
