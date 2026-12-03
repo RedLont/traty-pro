@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.21 — личные финансы</title>
+<title>Траты PRO 1.20 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -25,7 +25,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.21 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.20 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -52,7 +52,6 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
  <div class="grid" id="budgetMetrics"></div>
   <div class="card section" id="budgetControl"></div>
  <div class="grid section" id="halfBudgets"></div>
- <div class="card section" id="savingsCard"><div class="section-title"><h3>Накопления</h3><div class="actions"><button class="btn small" onclick="toggleSavingsBalance()" id="savingsVisibilityBtn">◌ Скрыть</button><button class="btn small primary" onclick="editSavings()">Изменить</button></div></div><div class="grid" id="savingsMetrics"></div><div class="sub" style="margin-top:8px">Рубли и доллары учитываются отдельно. Конвертация валют не выполняется.</div></div>
  <div class="card section"><div class="section-title"><h3>Лимиты категорий</h3><button class="btn small" onclick="addLimit()">＋ Лимит</button></div><div id="limitsList"></div></div>
 </section>
 <section class="page" id="page-analytics">
@@ -98,9 +97,9 @@ const MONTHS=['Январь','Февраль','Март','Апрель','Май'
 const NAV=[['home','⌂','Главная'],['transactions','↕','Операции'],['analytics','▥','Аналитика'],['budget','▤','Бюджет'],['goals','◎','Цели'],['more','•••','Ещё']];
 let db=load();
 function uid(){return 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)}
-function blank(){return {version:1,theme:'dark',selectedYear:new Date().getFullYear(),years:{},accounts:[{id:'cash',name:'Наличные',opening:0},{id:'main',name:'Основной счёт',opening:0}],categories:{expense:CATS_EXP,income:CATS_INC},goals:[],debts:[],recurring:[],limits:[],inflationBasket:[],savings:{rub:0,usd:0},hideSavingsBalance:false}
+function blank(){return {version:1,theme:'dark',selectedYear:new Date().getFullYear(),years:{},accounts:[{id:'cash',name:'Наличные',opening:0},{id:'main',name:'Основной счёт',opening:0}],categories:{expense:CATS_EXP,income:CATS_INC},goals:[],debts:[],recurring:[],limits:[],inflationBasket:[]}}
 function yearData(y){if(!db.years[y])db.years[y]={transactions:[],budgets:{months:{},halves:{}},createdAt:new Date().toISOString()};return db.years[y]}
-function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&x.years){x.accounts=x.accounts||[];x.recurring=x.recurring||[];x.debts=x.debts||[];x.goals=x.goals||[];x.limits=x.limits||[];x.inflationBasket=Array.isArray(x.inflationBasket)?x.inflationBasket:[];x.savings=x.savings||{rub:0,usd:0};x.savings.rub=Number(x.savings.rub)||0;x.savings.usd=Number(x.savings.usd)||0;x.hideSavingsBalance=!!x.hideSavingsBalance;x.categories=x.categories||{expense:CATS_EXP,income:CATS_INC};Object.values(x.years).forEach(y=>{y.transactions=y.transactions||[];y.budgets=y.budgets||{months:{},halves:{}};y.budgets.months=y.budgets.months||{};y.budgets.halves=y.budgets.halves||{}});return x}}catch(e){}return blank()}
+function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&x.years){x.accounts=x.accounts||[];x.recurring=x.recurring||[];x.debts=x.debts||[];x.goals=x.goals||[];x.limits=x.limits||[];x.inflationBasket=Array.isArray(x.inflationBasket)?x.inflationBasket:[];x.categories=x.categories||{expense:CATS_EXP,income:CATS_INC};Object.values(x.years).forEach(y=>{y.transactions=y.transactions||[];y.budgets=y.budgets||{months:{},halves:{}};y.budgets.months=y.budgets.months||{};y.budgets.halves=y.budgets.halves||{}});return x}}catch(e){}return blank()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));toast('Сохранено');scheduleDriveAutoBackup()}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
 function yd(){return yearData(db.selectedYear)}
 function money(n){return new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(Number(n)||0)}
@@ -129,7 +128,7 @@ document.getElementById('catPeriod').textContent=MONTHS[m];
 document.getElementById('categoryBars').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>`<div class="barrow home-category" role="button" tabindex="0" title="Показать операции: ${esc(k)}" onclick="showAnalyticsCategoryTransactions(decodeURIComponent('${encodeURIComponent(k).replace(/'/g,'%27')}'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showCategoryTransactions(decodeURIComponent('${encodeURIComponent(k).replace(/'/g,'%27')}'))}"><span>${esc(k)}</span><div class="bar"><i style="width:${v/max*100}%"></i></div><b>${money(v)}</b><small>${totalCats?Math.round(v/totalCats*100):0}%</small></div>`).join('')||'<div class="empty">Пока нет расходов</div>';
 document.getElementById('budgetPeriod').textContent=MONTHS[m];
 document.getElementById('budgetSummary').innerHTML=`<div class="item"><span>План на месяц <button class="btn small" style="padding:2px 7px;margin-left:5px" onclick="toggleHomeMetric('plan')" title="${hidden.plan?'Показать':'Скрыть'} план">${hidden.plan?'◉':'◌'}</button></span><b>${hidden.plan?'••••••':money(bud)}</b></div><div class="item"><span>Потрачено</span><b class="negative">${money(exp)}</b></div><div class="item"><span>Остаток <button class="btn small" style="padding:2px 7px;margin-left:5px" onclick="toggleBudgetBalance()" title="${db.hideBudgetBalance?'Показать':'Скрыть'} остаток">${db.hideBudgetBalance?'◉':'◌'}</button></span><b class="${bud-exp<0?'negative':'positive'}">${db.hideBudgetBalance?'••••••':money(bud-exp)}</b></div><div class="progress"><i style="width:${bud?Math.min(100,exp/bud*100):0}%"></i></div><div class="sub">${bud?Math.round(exp/bud*100)+'% бюджета использовано':'Задайте месячный бюджет в разделе «Бюджет»'}</div>`;
-document.getElementById('recent').innerHTML=[...txs()].sort((a,b)=>String(b.createdAt||b.date||'').localeCompare(String(a.createdAt||a.date||''))).slice(0,5).map(txHTML).join('')||'<div class="empty">Добавьте первую операцию</div>';
+document.getElementById('recent').innerHTML=[...txs()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(txHTML).join('')||'<div class="empty">Добавьте первую операцию</div>';
 let anchor=new Date();if(Number(db.selectedYear)!==anchor.getFullYear())anchor=new Date(Number(db.selectedYear),0,1,12);
 let upcoming=db.recurring.filter(r=>r.active!==false).map(r=>({rule:r,date:nextRecurringDate(r,anchor)})).filter(x=>x.date).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
 document.getElementById('upcoming').innerHTML=upcoming.map(x=>`<div class="item"><div class="item-main"><div class="item-title">${esc(x.rule.title)}</div><div class="item-meta">${fmtDate(x.date)} · ${esc(x.rule.frequency)} · ${esc(x.rule.category||'Без категории')}</div></div><b class="${x.rule.type==='income'?'positive':'negative'}">${x.rule.type==='income'?'+':'−'}${money(x.rule.amount)}</b></div>`).join('')||'<div class="empty">Нет предстоящих платежей</div>';
@@ -171,437 +170,12 @@ function removeExpenseCategory(index){
  cats.splice(index,1);save();manageExpenseCategories();renderAll();
 }
 function openTx(t=null){let type=t?.type||'expense',accOpts=db.accounts.map(a=>({value:a.id,label:a.name}));openModal(t?'Редактировать операцию':'Новая операция',`<div class="formgrid">${selectField('Тип операции','fType',[{value:'expense',label:'Расход'},{value:'income',label:'Доход'},{value:'transfer',label:'Перевод между счетами'}],type)}${field('Сумма, ₽','fAmount',t?.amount||'','text','inputmode="decimal" placeholder="Например 350+150"')}${field('Дата','fDate',t?.date||dateISO(),'date')}${field('Название / комментарий','fTitle',t?.title||'')}${selectField('Категория','fCategory',(type==='income'?db.categories.income:db.categories.expense).map(x=>({value:x,label:x})),t?.category||((type==='income'?db.categories.income:db.categories.expense)[0]))}${selectField('Счёт','fAccount',accOpts,t?.accountId||db.accounts[0]?.id)}<div class="field" id="toWrap" style="${type==='transfer'?'':'display:none'}"><label>На счёт</label><select id="fTo">${accOpts.map(o=>`<option value="${o.value}" ${o.value===t?.toId?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div><div class="field full"><label>Примечание</label><input id="fNote" value="${esc(t?.note||'')}"></div></div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveTx('${t?.id||''}')">Сохранить</button></div>`);document.getElementById('fType').onchange=e=>{let typ=e.target.value;document.getElementById('toWrap').style.display=typ==='transfer'?'':'none';let c=typ==='income'?db.categories.income:db.categories.expense;document.getElementById('fCategory').innerHTML=c.map(x=>`<option>${esc(x)}</option>`).join('')}}
-function saveTx(id){try{let type=document.getElementById('fType').value,amount=safeMath(document.getElementById('fAmount').value);if(amount<=0)throw Error('Сумма должна быть больше нуля');let accountId=document.getElementById('fAccount').value,toId=document.getElementById('fTo')?.value;if(type==='transfer'&&accountId===toId)throw Error('Выберите разные счета');let obj={id:id||uid(),type,amount,date:document.getElementById('fDate').value,title:document.getElementById('fTitle').value.trim(),category:type==='transfer'?'Перевод':document.getElementById('fCategory').value,accountId:type==='transfer'?undefined:accountId,fromId:type==='transfer'?accountId:undefined,toId:type==='transfer'?toId:undefined,note:document.getElementById('fNote').value,createdAt:(txs().find(x=>x.id===(id||''))?.createdAt)||new Date().toISOString(),updatedAt:new Date().toISOString()};if(!obj.date)throw Error('Укажите дату');let i=txs().findIndex(x=>x.id===obj.id);if(i>=0)txs()[i]=obj;else txs().push(obj);save();closeModal();renderAll()}catch(e){alert(e.message)}}
-function renderTransactions(){let q=(document.getElementById('txSearch')?.value||'').toLowerCase(),typ=document.getElementById('txType')?.value||'',mon=document.getElementById('txMonth')?.value||'';let months=document.getElementById('txMonth');if(months&&months.options.length===1)months.innerHTML+=[...MONTHS].map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');let rows=txs().filter(t=>(!typ||t.type===typ)&&(!mon||t.date.slice(5,7)===mon)&&JSON.stringify(t).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));document.getElementById('txRows').innerHTML=rows.map(t=>`<tr><td>${fmtDate(t.date)}<div class="muted">${t.createdAt?new Date(t.createdAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"Время не записано"}</div></td><td>${esc(t.title||typeName(t.type))}<div class="muted">${typeName(t.type)}</div></td><td>${esc(t.category||'—')}</td><td>${esc(accName(t.accountId||t.fromId))}</td><td class="${t.type==='income'?'positive':t.type==='expense'?'negative':''}">${t.type==='expense'?'−':t.type==='income'?'+':''}${money(t.amount)}</td><td><div class="actions"><button class="btn small" onclick="editTx('${t.id}')">Изм.</button><button class="btn small danger" onclick="deleteTx('${t.id}')">×</button></div></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Операций не найдено</td></tr>'}
+function saveTx(id){try{let type=document.getElementById('fType').value,amount=safeMath(document.getElementById('fAmount').value);if(amount<=0)throw Error('Сумма должна быть больше нуля');let accountId=document.getElementById('fAccount').value,toId=document.getElementById('fTo')?.value;if(type==='transfer'&&accountId===toId)throw Error('Выберите разные счета');let obj={id:id||uid(),type,amount,date:document.getElementById('fDate').value,title:document.getElementById('fTitle').value.trim(),category:type==='transfer'?'Перевод':document.getElementById('fCategory').value,accountId:type==='transfer'?undefined:accountId,fromId:type==='transfer'?accountId:undefined,toId:type==='transfer'?toId:undefined,note:document.getElementById('fNote').value,updatedAt:new Date().toISOString()};if(!obj.date)throw Error('Укажите дату');let i=txs().findIndex(x=>x.id===obj.id);if(i>=0)txs()[i]=obj;else txs().push(obj);save();closeModal();renderAll()}catch(e){alert(e.message)}}
+function renderTransactions(){let q=(document.getElementById('txSearch')?.value||'').toLowerCase(),typ=document.getElementById('txType')?.value||'',mon=document.getElementById('txMonth')?.value||'';let months=document.getElementById('txMonth');if(months&&months.options.length===1)months.innerHTML+=[...MONTHS].map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');let rows=txs().filter(t=>(!typ||t.type===typ)&&(!mon||t.date.slice(5,7)===mon)&&JSON.stringify(t).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));document.getElementById('txRows').innerHTML=rows.map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${esc(t.title||typeName(t.type))}<div class="muted">${typeName(t.type)}</div></td><td>${esc(t.category||'—')}</td><td>${esc(accName(t.accountId||t.fromId))}</td><td class="${t.type==='income'?'positive':t.type==='expense'?'negative':''}">${t.type==='expense'?'−':t.type==='income'?'+':''}${money(t.amount)}</td><td><div class="actions"><button class="btn small" onclick="editTx('${t.id}')">Изм.</button><button class="btn small danger" onclick="deleteTx('${t.id}')">×</button></div></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Операций не найдено</td></tr>'}
 function editTx(id){let t=txs().find(x=>x.id===id);if(t?.debtId)return alert('Операция погашения связана с карточкой долга. Удалите её, чтобы автоматически пересчитать остаток.');if(t)openTx(t)}
 function deleteTx(id){let t=txs().find(x=>x.id===id);if(!t)return;if(confirm('Удалить операцию?')){if(t.debtId){let d=db.debts.find(x=>x.id===t.debtId);if(d)d.paid=Math.max(0,num(d.paid-t.amount))}if(t.recurringId){let r=db.recurring.find(x=>x.id===t.recurringId);if(r)r.generated=(r.generated||[]).filter(date=>date!==t.date)}yd().transactions=txs().filter(x=>x.id!==id);save();renderAll()}}
 function editBudget(){let m=new Date().getMonth(),b=yd().budgets;openModal('Бюджет на месяц',`<div class="formgrid">${field('Месячный бюджет, ₽','bMonth',b.months[m]||'','number')}${field('Бюджет 1–14, ₽','bHalf1',b.halves[`${m}-1`]||'','number')}${field('Бюджет 15–конец месяца, ₽','bHalf2',b.halves[`${m}-2`]||'','number')}</div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveBudget(${m})">Сохранить</button></div>`)}
 function saveBudget(m){let b=yd().budgets;b.months[m]=num(document.getElementById('bMonth').value);b.halves[`${m}-1`]=num(document.getElementById('bHalf1').value);b.halves[`${m}-2`]=num(document.getElementById('bHalf2').value);save();closeModal();renderAll()}
-function editSavings(){const v=db.savings||{rub:0,usd:0};openModal('Накопления',`<div class="formgrid">${field('Накопления, ₽','savingRub',v.rub||'','number','min="0" step="0.01"')}${field('Накопления, 
- const now=new Date(),m=now.getMonth(),year=Number(db.selectedYear),list=monthTx(m),expenses=list.filter(t=>t.type==='expense'),exp=sum(expenses),bud=Number(yd().budgets.months[m]||0),h1=Number(yd().budgets.halves[`${m}-1`]||0),h2=Number(yd().budgets.halves[`${m}-2`]||0);
- const daysIn=new Date(year,m+1,0).getDate(),isCurrent=year===now.getFullYear(),elapsed=isCurrent?now.getDate():daysIn,remainingDays=isCurrent?Math.max(0,daysIn-now.getDate()):0,used=bud?exp/bud*100:0,remaining=bud-exp,forecast=isCurrent&&elapsed>0?exp/elapsed*daysIn:exp;
- const savings=db.savings||{rub:0,usd:0},hiddenSavings=!!db.hideSavingsBalance;
- document.getElementById('savingsMetrics').innerHTML=[['В рублях',hiddenSavings?'••••••':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2}).format(savings.rub||0)],['В долларах',hiddenSavings?'••••••':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(savings.usd||0)]].map(x=>'<div class="card metric"><div class="label">'+x[0]+'</div><div class="value">'+x[1]+'</div></div>').join('');
- const visibility=document.getElementById('savingsVisibilityBtn');if(visibility)visibility.textContent=hiddenSavings?'◉ Показать':'◌ Скрыть';
- document.getElementById('budgetMetrics').innerHTML=[['План месяца',money(bud)],['Потрачено',money(exp)],['Остаток',money(remaining)],['Использовано',bud?Math.round(used)+'%':'—']].map(x=>`<div class="card metric"><div class="label">${x[0]}</div><div class="value">${x[1]}</div></div>`).join('');
- const tone=used>=100?'var(--red)':used>=80?'var(--amber)':'var(--green)',alertText=!bud?'Укажите месячный бюджет, чтобы включить предупреждения и дневной ориентир.':used>=100?'Месячный бюджет исчерпан. Новые расходы увеличивают превышение.':used>=80?'Внимание: использовано не менее 80% месячного бюджета.':'Бюджет под контролем — использовано менее 80%.',daily=remainingDays>0&&bud>0?Math.max(0,remaining/remainingDays):null;
- document.getElementById('budgetControl').innerHTML=`<div class="section-title"><h3>Контроль бюджета</h3><span class="pill">${MONTHS[m]} ${year}</span></div><div class="notice" style="border-left:4px solid ${tone}"><strong>${alertText}</strong></div><div class="progress" style="height:12px"><i style="width:${bud?Math.min(100,Math.max(0,used)):0}%;background:${tone}"></i></div><div class="sub">${bud?'Освоено '+used.toFixed(1).replace('.',',')+'% бюджета':'Месячный бюджет не задан'}</div><div class="grid section"><div><div class="sub">Прогноз расходов за месяц</div><div class="value">${isCurrent?money(forecast):'—'}</div><div class="item-meta">${isCurrent&&bud?(forecast>bud?'Прогноз выше плана на '+money(forecast-bud):'Прогноз в пределах плана'):'Прогноз доступен только для текущего года'}</div></div><div><div class="sub">Рекомендуемый лимит в день</div><div class="value">${daily===null?'—':money(daily)}</div><div class="item-meta">${daily===null?'Нужен текущий год и заданный бюджет':'На оставшиеся '+remainingDays+' дн.'}</div></div></div>`;
- const half=(idx,label,plan)=>{const from=idx===1?1:15,to=idx===1?14:daysIn,spent=expenses.filter(t=>{const d=Number(t.date.slice(8,10));return idx===1?d<=14:d>=15}).reduce((a,t)=>a+(Number(t.amount)||0),0),pct=plan?spent/plan*100:0;return `<div class="card"><div class="section-title"><h3>${label}</h3><span class="pill">${from}–${to}</span></div><div class="value">${money(plan)}</div><div class="sub">Потрачено: ${money(spent)}</div><div class="progress"><i style="width:${plan?Math.min(100,pct):0}%;background:${pct>=100?'var(--red)':pct>=80?'var(--amber)':'var(--green)'}"></i></div><div class="sub">Остаток: ${money(plan-spent)} · ${plan?Math.round(pct)+'%':'план не задан'}</div></div>`};
- document.getElementById('halfBudgets').innerHTML=half(1,'Первая половина',h1)+half(2,'Вторая половина',h2);
- document.getElementById('limitsList').innerHTML=db.limits.map(l=>{const spent=expenses.filter(t=>t.category===l.category).reduce((a,t)=>a+(Number(t.amount)||0),0),pct=l.amount>0?spent/l.amount*100:0,rest=Number(l.amount)-spent;return `<div class="item"><div class="item-main"><b>${esc(l.category)}</b><div class="progress"><i style="width:${Math.min(100,pct)}%;background:${pct>=100?'var(--red)':pct>=80?'var(--amber)':'var(--green)'}"></i></div><div class="item-meta">${money(spent)} из ${money(l.amount)} · ${rest>=0?'остаток '+money(rest):'превышение '+money(-rest)} · ${Math.round(pct)}%</div></div><button class="btn small danger" onclick="removeLimit('${l.id}')">Удалить</button></div>`}).join('')||'<div class="empty">Лимиты ещё не заданы</div>';
-}function addLimit(){let cats=db.categories.expense;openModal('Новый лимит',`${selectField('Категория','lCat',cats.map(x=>({value:x,label:x})),cats[0])}${field('Лимит на месяц, ₽','lAmount','','number')}<div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveLimit()">Добавить</button></div>`)}
-function saveLimit(){let amount=num(document.getElementById('lAmount').value);if(amount<=0)return alert('Введите сумму лимита');db.limits.push({id:uid(),category:document.getElementById('lCat').value,amount});save();closeModal();renderBudget()}
-function removeLimit(id){db.limits=db.limits.filter(x=>x.id!==id);save();renderBudget()}
-function analyticsPeriodData(year,month){
- const source=db.years[year]?.transactions||[];
- return source.filter(t=>!month||t.date?.slice(5,7)===String(month).padStart(2,'0'));
-}
-function analyticsTotals(list){return {income:sum(list,'income'),expense:sum(list,'expense'),count:list.length,net:sum(list,'income')-sum(list,'expense')}}
-function analyticsChange(current,previous){
- const diff=current-previous,cls=diff>0?'compare-up':diff<0?'compare-down':'';
- const amount=(diff>0?'+':diff<0?'−':'')+money(Math.abs(diff));
- const percent=previous>0?(diff>0?'+':'')+(diff/previous*100).toFixed(1).replace('.',',')+'%':(current>0?'нет базы для сравнения':'—');
- return {amount,percent,cls};
-}
-function analyticsCompareBlock(title,current,previous,invert=false){
- const c=analyticsChange(current,previous);if(invert)c.cls=c.cls==='compare-up'?'compare-down':c.cls==='compare-down'?'compare-up':'';
- return '<div class="compare-card"><div class="label">'+title+'</div><strong class="'+c.cls+'">'+money(current)+'</strong><small>'+c.amount+' · '+c.percent+' к прошлому периоду</small></div>';
-}
-function showAnalyticsCategoryTransactions(category){showPage('transactions');const search=document.getElementById('txSearch'),month=document.getElementById('txMonth');if(search)search.value=category;if(month)month.value=document.getElementById('analyticsMonth')?.value||'';renderTransactions()}
-function renderAnalytics(){
- const month=document.getElementById('analyticsMonth')?.value||'',year=Number(db.selectedYear);
- const list=analyticsPeriodData(year,month),tot=analyticsTotals(list),savings=tot.income>0?Math.round(tot.net/tot.income*100):null;
- document.getElementById('analyticsMetrics').innerHTML=[
-  ['Доходы',money(tot.income),'positive'],['Расходы',money(tot.expense),'negative'],['Чистый результат',money(tot.net),tot.net>=0?'positive':'negative'],
-  ['Доля сбережений',savings===null?'—':savings+'%',savings!==null&&savings<0?'negative':'blue'],['Операции',String(tot.count),'']
- ].map(x=>'<div class="card metric"><div class="label">'+x[0]+'</div><div class="value '+x[2]+'">'+x[1]+'</div></div>').join('');
- const previousMonth=month?Number(month)-1:0,prevMonthYear=previousMonth===0?year-1:year,prevMonth=previousMonth===0?12:previousMonth;
- const prevMonthData=analyticsTotals(analyticsPeriodData(prevMonthYear,prevMonth));
- const prevYearData=analyticsTotals(analyticsPeriodData(year-1,month?Number(month):null));
- document.getElementById('comparisonPeriod').textContent=month?'Месяц к предыдущему':'Год к предыдущему';
- document.getElementById('analyticsCompare').innerHTML=month?
-  analyticsCompareBlock('Расходы · прошлый месяц',tot.expense,prevMonthData.expense,true)+analyticsCompareBlock('Доходы · прошлый месяц',tot.income,prevMonthData.income)+analyticsCompareBlock('Результат · прошлый месяц',tot.net,prevMonthData.net):
-  analyticsCompareBlock('Расходы · прошлый год',tot.expense,prevYearData.expense,true)+analyticsCompareBlock('Доходы · прошлый год',tot.income,prevYearData.income)+analyticsCompareBlock('Результат · прошлый год',tot.net,prevYearData.net);
- const cats={};list.filter(t=>t.type==='expense').forEach(t=>{const k=t.category||'Прочее';cats[k]=(cats[k]||0)+(Number(t.amount)||0)});
- const entries=Object.entries(cats).sort((a,b)=>b[1]-a[1]),catTotal=entries.reduce((a,x)=>a+x[1],0),palette=['#6da8ff','#42d39a','#ff7181','#ffc56b','#a78bfa','#38bdf8','#fb923c','#e879f9','#94a3b8','#2dd4bf'];
- if(entries.length){
-  let angle=0;const stops=entries.map((x,i)=>{const from=angle;angle+=x[1]/catTotal*360;return palette[i%palette.length]+' '+from+'deg '+angle+'deg'}).join(',');
-  document.getElementById('analyticsCats').innerHTML='<div class="donut-wrap"><div class="donut" style="background:conic-gradient('+stops+')"><div class="donut-total"><b>'+money(catTotal)+'</b>расходы</div></div><div class="donut-list">'+entries.map(([name,value],i)=>'<button class="donut-item" onclick="showCategoryTransactions(decodeURIComponent(\''+encodeURIComponent(name).replace(/'/g,'%27')+'\'))"><i class="donut-dot" style="background:'+palette[i%palette.length]+'"></i><span>'+esc(name)+'</span><b>'+Math.round(value/catTotal*100)+'%</b></button>').join('')+'</div></div>';
- }else document.getElementById('analyticsCats').innerHTML='<div class="empty">Нет расходов за выбранный период</div>';
- const rows=MONTHS.map((name,i)=>{const data=analyticsTotals(analyticsPeriodData(year,i+1));return {name,month:i+1,income:data.income,expense:data.expense}});
- const max=Math.max(1,...rows.flatMap(x=>[x.income,x.expense]));
- document.getElementById('monthlyBars').innerHTML=rows.map(x=>'<button class="chart-month '+(month===String(x.month).padStart(2,'0')?'active':'')+'" onclick="document.getElementById(\'analyticsMonth\').value=\''+String(x.month).padStart(2,'0')+'\';renderAnalytics()"><span class="month-name">'+x.name.slice(0,3)+'</span><span class="month-bars"><span class="bar"><i style="width:'+x.income/max*100+'%;background:var(--green)"></i></span><span class="bar"><i style="width:'+x.expense/max*100+'%;background:var(--red)"></i></span></span><span class="chart-values">'+money(x.income)+'<br>'+money(x.expense)+'</span></button>').join('');
- renderSmartInsights(list,year,month);
- renderInflationBasket();
-}
-
-
-function inflationPeriodEnd(year,month){return month?String(year)+'-'+String(month).padStart(2,'0')+'-31':String(year)+'-12-31'}
-function inflationLatestPrice(item,cutoff){return (item.prices||[]).filter(p=>p.date&&p.date<=cutoff&&Number(p.price)>0).sort((a,b)=>a.date.localeCompare(b.date)).slice(-1)[0]||null}
-function inflationPeriodIndex(year,month,basket){
- const end=inflationPeriodEnd(year,month),baseEnd=inflationPeriodEnd(year-1,month),weights={};
- analyticsPeriodData(year,month).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Прочее';weights[c]=(weights[c]||0)+Number(t.amount||0)});
- const weightTotal=Object.values(weights).reduce((a,v)=>a+v,0),groups={};
- (basket||[]).forEach(item=>{
-  const current=inflationLatestPrice(item,end),base=inflationLatestPrice(item,baseEnd);
-  if(!current||!base)return;
-  const c=item.category||'Прочее';(groups[c]||(groups[c]=[])).push(current.price/base.price);
- });
- const cats=Object.entries(groups);if(!cats.length)return {change:null,count:0};
- const results=cats.map(([c,values])=>({weight:weightTotal?(weights[c]||0)/weightTotal:1/cats.length,ratio:values.reduce((a,v)=>a+v,0)/values.length}));
- const sumWeight=results.reduce((a,x)=>a+x.weight,0);
- if(!sumWeight)return {change:null,count:0};
- return {change:(results.reduce((a,x)=>a+x.ratio*x.weight,0)/sumWeight-1)*100,count:cats.reduce((a,[,v])=>a+v.length,0)};
-}
-function renderInflationTrend(year,basket){
- const host=document.getElementById('inflationTrend');if(!host)return;
- const months=MONTHS.map((name,i)=>({name:name.slice(0,3),...inflationPeriodIndex(year,String(i+1).padStart(2,'0'),basket)}));
- const available=months.filter(x=>x.change!==null);
- if(!available.length){host.innerHTML='<div class="empty">График появится, когда будут записаны цены хотя бы за один и тот же месяц в двух соседних годах.</div>';return}
- const max=Math.max(1,...available.map(x=>Math.abs(x.change)));
- host.innerHTML='<div class="inflation-trend">'+months.map(x=>{if(x.change===null)return '<div class="inflation-month"><div class="inflation-month-value">—</div><div class="inflation-month-track"></div><div class="inflation-month-name">'+x.name+'</div></div>';const h=Math.max(3,Math.round(Math.abs(x.change)/max*82));const value=(x.change>0?'+':'')+x.change.toFixed(1).replace('.',',')+'%';return '<div class="inflation-month"><div class="inflation-month-value">'+value+'</div><div class="inflation-month-track"><div class="inflation-month-bar '+(x.change<0?'negative':'')+'" style="height:'+h+'px"></div></div><div class="inflation-month-name">'+x.name+'</div></div>'}).join('')+'</div><div class="inflation-trend-note">Каждый столбец сравнивает цены с тем же месяцем предыдущего года. «—» означает, что пока недостаточно истории цен. Сравнение использует веса расходов соответствующего месяца.</div>';
-}
-function inflationItemDialog(){
- const cats=db.categories?.expense||CATS_EXP;
- openModal('Новая позиция корзины',`<div class="formgrid">${field('Название товара или услуги','inflName','','text','placeholder="Например: Молоко 2,5%" required')}${selectField('Категория','inflCategory',cats.map(c=>({value:c,label:c})),cats[0]||'Продукты')}${field('Единица измерения','inflUnit','1 литр','text','placeholder="1 литр, 1 кг, 1 месяц" required')}${field('Текущая цена, ₽','inflPrice','','number','min="0.01" step="0.01" required')}${field('Дата цены','inflDate',dateISO(),'date','required')}</div><div class="notice">Для корректного сравнения всегда указывайте одинаковую единицу измерения и фиксируйте цену одной и той же позиции.</div><div class="toolbar"><button class="btn primary" onclick="inflationSaveNewItem()">Добавить в корзину</button><button class="btn" onclick="closeModal()">Отмена</button></div>`);
-}
-function inflationSaveNewItem(){
- const name=document.getElementById('inflName').value.trim(),category=document.getElementById('inflCategory').value,unit=document.getElementById('inflUnit').value.trim(),price=Number(document.getElementById('inflPrice').value),date=document.getElementById('inflDate').value;
- if(!name||!unit||!(price>0)||!date)return alert('Заполните все поля и укажите цену больше нуля');
- db.inflationBasket=db.inflationBasket||[];
- if(db.inflationBasket.some(x=>x.name.toLocaleLowerCase('ru')===name.toLocaleLowerCase('ru')&&x.unit===unit))return alert('Такая позиция с этой единицей уже есть');
- db.inflationBasket.push({id:uid(),name,category,unit,prices:[{date,price:num(price)}]});
- save();closeModal();renderInflationBasket();
-}
-function inflationPriceDialog(id){
- const item=(db.inflationBasket||[]).find(x=>x.id===id);if(!item)return;
- openModal('Записать новую цену',`<div class="notice">${esc(item.name)} · ${esc(item.unit)}. Предыдущие цены сохраняются в истории.</div>${field('Цена, ₽','inflNewPrice','','number','min="0.01" step="0.01" required')}${field('Дата цены','inflNewDate',dateISO(),'date','required')}<div class="toolbar"><button class="btn primary" onclick="inflationSavePrice('${id}')">Сохранить цену</button><button class="btn" onclick="closeModal()">Отмена</button></div>`);
-}
-function inflationSavePrice(id){
- const item=(db.inflationBasket||[]).find(x=>x.id===id),price=Number(document.getElementById('inflNewPrice').value),date=document.getElementById('inflNewDate').value;
- if(!item||!(price>0)||!date)return alert('Укажите корректную цену и дату');
- item.prices=item.prices||[];const old=item.prices.findIndex(p=>p.date===date);
- if(old>=0){if(!confirm('На эту дату уже есть цена. Заменить её?'))return;item.prices[old]={date,price:num(price)}}else item.prices.push({date,price:num(price)});
- save();closeModal();renderInflationBasket();
-}
-function inflationDeleteItem(id){
- const item=(db.inflationBasket||[]).find(x=>x.id===id);if(!item)return;
- if(!confirm('Удалить «'+item.name+'» и всю историю её цен?'))return;
- db.inflationBasket=db.inflationBasket.filter(x=>x.id!==id);save();renderInflationBasket();
-}
-function renderInflationBasket(){
- const summary=document.getElementById('inflationSummary'),host=document.getElementById('inflationItems');if(!summary||!host)return;
- const basket=db.inflationBasket||[],year=Number(db.selectedYear),month=document.getElementById('analyticsMonth')?.value||'';
- const end=inflationPeriodEnd(year,month),baseEnd=inflationPeriodEnd(year-1,month),weights={};
- analyticsPeriodData(year,month).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Прочее';weights[c]=(weights[c]||0)+Number(t.amount||0)});
- const catWeightTotal=Object.values(weights).reduce((a,v)=>a+v,0);
- const rows=basket.map(item=>{
-  const current=inflationLatestPrice(item,end),base=inflationLatestPrice(item,baseEnd);
-  return {item,current,base,stale:current&&((new Date(end)-new Date(current.date))/86400000>90),ratio:current&&base?current.price/base.price:null};
- });
- const comparable=rows.filter(x=>x.ratio!==null);
- let index=null;
- if(comparable.length){
-  const groups={};comparable.forEach(x=>{const c=x.item.category||'Прочее';(groups[c]||(groups[c]=[])).push(x.ratio)});
-  const categoryResults=Object.entries(groups).map(([c,vals])=>({weight:catWeightTotal?(weights[c]||0)/catWeightTotal:1/Object.keys(groups).length,ratio:vals.reduce((a,v)=>a+v,0)/vals.length}));
-  const weightSum=categoryResults.reduce((a,x)=>a+x.weight,0);
-  index=weightSum?categoryResults.reduce((a,x)=>a+x.ratio*x.weight,0)/weightSum:null;
- }
- const change=index===null?null:(index-1)*100;
- renderInflationTrend(year,basket);
- summary.innerHTML=basket.length?`<div class="grid"><div class="card metric"><div class="label">Личная инфляция · год к году</div><div class="value ${change===null?'blue':change>0?'negative':change<0?'positive':'blue'}">${change===null?'Недостаточно данных':(change>0?'+':'')+change.toFixed(1).replace('.',',')+'%'}</div><div class="sub">${month?'Тот же месяц прошлого года':'Год к предыдущему году'}</div></div><div class="card metric"><div class="label">Сопоставимых позиций</div><div class="value">${comparable.length} из ${basket.length}</div><div class="sub">Нужны цены в обоих периодах</div></div></div><div class="sub" style="margin-top:8px">Индекс учитывает изменение цен одинаковых позиций. Вес категорий определяется расходами выбранного периода; внутри категории позиции имеют равный вес. Это личный ориентир, а не официальный индекс цен.</div>`:'<div class="empty">Добавьте первые товары или услуги в корзину, чтобы начать отслеживать личную инфляцию.</div>';
- host.innerHTML=rows.length?rows.map(x=>`<div class="item" style="align-items:flex-start"><div class="item-main"><div class="item-title">${esc(x.item.name)}</div><div class="sub">${esc(x.item.category)} · ${esc(x.item.unit)}</div><div class="sub">Цена: ${x.current?money(x.current.price)+' · '+fmtDate(x.current.date):'нет записи'} ${x.base?' · год назад: '+money(x.base.price):' · нет цены для сравнения'}</div><div class="sub">${x.ratio!==null?'Изменение: '+(x.ratio>1?'+':'')+((x.ratio-1)*100).toFixed(1).replace('.',',')+'%': 'Добавьте цену в сопоставимом периоде'}${x.stale?' · Цена не обновлялась более 90 дней':''}</div></div><div class="actions"><button class="btn small" onclick="inflationPriceDialog('${x.item.id}')">＋ Цена</button><button class="btn small danger" onclick="inflationDeleteItem('${x.item.id}')">Удалить</button></div></div>`).join(''):'';
-}
-
-function smartInsight(title,detail,kind='info'){
- const color=kind==='good'?'var(--green)':kind==='warn'?'var(--amber)':kind==='bad'?'var(--red)':'var(--blue)';
- return '<div class="item" style="align-items:flex-start"><span style="width:9px;height:9px;border-radius:50%;background:'+color+';margin-top:7px;flex:0 0 9px"></span><div class="item-main"><div class="item-title">'+esc(title)+'</div><div class="item-meta" style="white-space:normal">'+esc(detail)+'</div></div></div>';
-}
-function smartMedian(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return 0;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
-function renderSmartInsights(list,year,month){
- const host=document.getElementById('smartInsights');if(!host)return;
- const expenses=list.filter(t=>t.type==='expense'&&Number(t.amount)>0),insights=[];
- if(!expenses.length){host.innerHTML='<div class="empty">За выбранный период пока нет расходов для анализа.</div>';return}
- const catTotals={},samples={};
- expenses.forEach(t=>{const c=t.category||'Без категории';catTotals[c]=(catTotals[c]||0)+Number(t.amount);(samples[c]||(samples[c]=[])).push(Number(t.amount))});
- const cats=Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
- if(month){
-  const m=Number(month),py=m===1?year-1:year,pm=m===1?12:m-1,prev={};
-  analyticsPeriodData(py,pm).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Без категории';prev[c]=(prev[c]||0)+Number(t.amount||0)});
-  const changes=cats.map(([c,v])=>({c,v,old:prev[c]||0,d:v-(prev[c]||0)})).filter(x=>x.d>0&&x.old>0).sort((a,b)=>b.d-a.d);
-  if(changes.length){const x=changes[0];insights.push(smartInsight('Сильнее всего выросла категория «'+x.c+'»','На '+money(x.d)+' больше предыдущего месяца ('+(x.d/x.old*100).toFixed(0)+'%).','warn'))}
-  else if(Object.keys(prev).length)insights.push(smartInsight('Резкого роста по категориям не найдено','Сравнение выполнено с предыдущим календарным месяцем.','good'));
- }
- const unusual=[];
- Object.entries(samples).forEach(([c,values])=>{if(values.length<3)return;const med=smartMedian(values);values.forEach(v=>{if(med>0&&v>=med*2)unusual.push({c,v,ratio:v/med})})});
- unusual.sort((a,b)=>b.ratio-a.ratio);
- if(unusual.length)insights.push(smartInsight('Есть необычно крупные покупки',unusual.slice(0,3).map(x=>x.c+': '+money(x.v)+' — примерно в '+x.ratio.toFixed(1).replace('.',',')+' раза выше типичной траты.').join(' '),'warn'));
- else insights.push(smartInsight('Необычные траты не выявлены','Для сравнения нужна повторяемость расходов в одной категории.','good'));
- const days={};expenses.forEach(t=>{if(t.date)days[t.date]=(days[t.date]||0)+Number(t.amount)});
- const topDays=Object.entries(days).sort((a,b)=>b[1]-a[1]).slice(0,2);
- if(topDays.length)insights.push(smartInsight('Самые затратные дни',topDays.map(([d,v])=>fmtDate(d)+': '+money(v)).join(' · ')));
- const repeats={};expenses.forEach(t=>{const k=(t.title||t.category||'Расход').trim().toLocaleLowerCase('ru');if(!repeats[k])repeats[k]={title:t.title||t.category||'Расход',amounts:[],dates:new Set()};repeats[k].amounts.push(Number(t.amount));repeats[k].dates.add(t.date)});
- const repeated=Object.values(repeats).filter(x=>x.dates.size>=2).sort((a,b)=>b.dates.size-a.dates.size).slice(0,3);
- if(repeated.length)insights.push(smartInsight('Похожие повторяющиеся траты',repeated.map(x=>x.title+' — '+x.dates.size+' раза, в среднем '+money(x.amounts.reduce((a,v)=>a+v,0)/x.amounts.length)).join('; ')));
- const now=new Date(),selectedMonth=month?Number(month):now.getMonth()+1,isCurrent=Number(year)===now.getFullYear()&&selectedMonth===now.getMonth()+1;
- if(isCurrent){const spent=expenses.reduce((a,t)=>a+Number(t.amount),0),elapsed=Math.max(1,now.getDate()),daysIn=new Date(Number(year),selectedMonth,0).getDate(),forecast=spent/elapsed*daysIn;insights.push(smartInsight('Прогноз до конца месяца','При сохранении текущего темпа расходы составят около '+money(forecast)+'. Уже потрачено '+money(spent)+'.'))}
- else if(month)insights.push(smartInsight('Итог расходов за месяц',money(expenses.reduce((a,t)=>a+Number(t.amount),0))+' за завершённый или будущий период. Прогноз не строится.'));
- else insights.push(smartInsight('Расходы за год',money(expenses.reduce((a,t)=>a+Number(t.amount),0))+' за выбранный год. Выберите месяц, чтобы увидеть прогноз.'));
- const total=expenses.reduce((a,t)=>a+Number(t.amount),0);
- if(cats.length){const [c,v]=cats[0],share=total?v/total*100:0;insights.push(smartInsight('Главная статья расходов','«'+c+'» занимает '+share.toFixed(0)+'% всех расходов периода.'+(share>=35?' Стоит проверить возможность оптимизации.':''),share>=35?'warn':'good'))}
- host.innerHTML=insights.join('');
-}
-
-function goalDialog(g=null){openModal(g?'Изменить цель':'Новая цель',`<div class="formgrid">${field('Название','gName',g?.name||'')}${field('Целевая сумма, ₽','gTarget',g?.target||'','number')}${field('Уже накоплено, ₽','gSaved',g?.saved||'','number')}${field('Желаемый срок','gDate',g?.date||'','date')}</div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveGoal('${g?.id||''}')">Сохранить</button></div>`)}
-function saveGoal(id){let o={id:id||uid(),name:document.getElementById('gName').value.trim(),target:num(document.getElementById('gTarget').value),saved:num(document.getElementById('gSaved').value),date:document.getElementById('gDate').value};if(!o.name||o.target<=0)return alert('Укажите название и целевую сумму');let i=db.goals.findIndex(x=>x.id===id);if(i>=0)db.goals[i]=o;else db.goals.push(o);save();closeModal();renderGoals()}
-function renderGoals(){document.getElementById('goalsList').innerHTML=db.goals.map(g=>`<div class="card goal-card"><div class="section-title"><h3>${esc(g.name)}</h3><span class="pill">${g.date?fmtDate(g.date):'Без срока'}</span></div><div class="value">${money(g.saved)}</div><div class="sub">из ${money(g.target)}</div><div class="progress"><i style="width:${Math.min(100,g.saved/g.target*100)}%"></i></div><div class="item goal-progress-row"><span>${Math.min(100,Math.round(g.saved/g.target*100))}% выполнено</span><b>${money(Math.max(0,g.target-g.saved))} осталось</b></div><div class="actions goal-actions"><button class="btn small" onclick="goalDialog(db.goals.find(x=>x.id==='${g.id}'))">Изменить</button><button class="btn small" onclick="contribute('${g.id}')">＋ Пополнить</button><button class="btn small danger" onclick="deleteGoal('${g.id}')">Удалить</button></div></div>`).join('')||'<div class="card empty">Создайте первую цель накоплений</div>'}
-function contribute(id){let g=db.goals.find(x=>x.id===id),v=prompt('Сумма пополнения, ₽');if(v===null)return;try{let a=safeMath(v);if(a<=0)throw Error();g.saved+=a;save();renderGoals()}catch(e){alert('Введите корректную положительную сумму')}}
-function deleteGoal(id){if(confirm('Удалить цель?')){db.goals=db.goals.filter(x=>x.id!==id);save();renderGoals()}}
-function accountDialog(){openModal('Новый счёт',`${field('Название счёта','aName','')}${field('Начальный остаток, ₽','aOpening','0','number')}<div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveAccount()">Добавить</button></div>`)}
-function saveAccount(){let name=document.getElementById('aName').value.trim();if(!name)return alert('Введите название');db.accounts.push({id:uid(),name,opening:num(document.getElementById('aOpening').value)});save();closeModal();renderMore();renderHome()}
-function debtDialog(d=null){openModal(d?'Изменить долг':'Новый долг',`<div class="formgrid">${field('Кому / от кого','dWho',d?.who||'')}${selectField('Тип','dType',[{value:'owed_to_me',label:'Мне должны'},{value:'i_owe',label:'Я должен'}],d?.type||'owed_to_me')}${field('Сумма, ₽','dAmount',d?.amount||'','number')}${field('Уже погашено, ₽','dPaid',d?.paid||'0','number')}${field('Срок возврата','dDate',d?.date||'','date')}</div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveDebt('${d?.id||''}')">Сохранить</button></div>`)}
-function saveDebt(id){let o={id:id||uid(),who:document.getElementById('dWho').value.trim(),type:document.getElementById('dType').value,amount:num(document.getElementById('dAmount').value),paid:num(document.getElementById('dPaid').value),date:document.getElementById('dDate').value};if(!o.who||o.amount<=0)return alert('Заполните имя и сумму');let i=db.debts.findIndex(x=>x.id===id);if(i>=0)db.debts[i]=o;else db.debts.push(o);save();closeModal();renderMore()}
-function debtPay(id){let d=db.debts.find(x=>x.id===id),v=prompt(`Сумма погашения долга «${d.who}», ₽`);if(v===null)return;try{let n=safeMath(v);if(n<=0||n>d.amount-d.paid)throw Error();if(!db.accounts.length)throw Error();let accountChoice=prompt('Счёт для отражения погашения:\n'+db.accounts.map((a,i)=>`${i+1}. ${a.name}`).join('\n'),'1');if(accountChoice===null)return;let accountId=db.accounts[Number(accountChoice)-1]?.id;if(!accountId)throw Error();d.paid=num(d.paid+n);let type=d.type==='owed_to_me'?'income':'expense';yearData(Number(dateISO().slice(0,4))).transactions.push({id:uid(),type,amount:n,date:dateISO(),title:`Погашение долга: ${d.who}`,category:type==='income'?'Возврат долга':'Прочее',accountId,note:'Автоматически создано при погашении долга',debtId:d.id});save();renderAll();toast('Погашение добавлено в журнал')}catch(e){alert('Проверьте сумму погашения и наличие счёта')}}
-function recurringDialog(r=null){let acc=db.accounts.map(a=>({value:a.id,label:a.name}));openModal(r?'Изменить правило':'Регулярный платёж',`<div class="formgrid">${field('Название','rTitle',r?.title||'')}${field('Сумма, ₽','rAmount',r?.amount||'','number')}${selectField('Тип','rType',[{value:'expense',label:'Расход'},{value:'income',label:'Доход'}],r?.type||'expense')}${selectField('Периодичность','rFreq',[{value:'Ежемесячно',label:'Ежемесячно'},{value:'Еженедельно',label:'Еженедельно'},{value:'Ежегодно',label:'Ежегодно'}],r?.frequency||'Ежемесячно')}${field('Дата первого платежа','rStart',r?.startDate||dateISO(),'date')}${field('Число месяца (для ежемесячных)','rDay',r?.day||new Date().getDate(),'number')}${selectField('Категория','rCategory',(r?.type==='income'?db.categories.income:db.categories.expense).map(x=>({value:x,label:x})),r?.category||((r?.type==='income'?db.categories.income:db.categories.expense)[0]))}${selectField('Счёт','rAccount',acc,r?.accountId||db.accounts[0]?.id)}</div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveRecurring('${r?.id||''}')">Сохранить</button></div>`)}
-function saveRecurring(id){let o={id:id||uid(),title:document.getElementById('rTitle').value.trim(),amount:num(document.getElementById('rAmount').value),type:document.getElementById('rType').value,frequency:document.getElementById('rFreq').value,startDate:document.getElementById('rStart').value,day:Math.max(1,Math.min(31,Number(document.getElementById('rDay').value)||1)),category:document.getElementById('rCategory').value,accountId:document.getElementById('rAccount').value,active:true,generated:id?(db.recurring.find(x=>x.id===id)?.generated||[]):[]};if(!o.title||o.amount<=0||!o.startDate||!o.accountId)return alert('Заполните название, сумму, дату и счёт');let i=db.recurring.findIndex(x=>x.id===id);if(i>=0)db.recurring[i]=o;else db.recurring.push(o);save();closeModal();renderMore();renderHome()}
-function generateRecurring(){let today=new Date();let selected=Number(db.selectedYear);let limit=selected===today.getFullYear()?today:new Date(selected,11,31,12);let created=0;db.recurring.filter(r=>r.active!==false).forEach(r=>{r.generated=r.generated||[];let start=new Date((r.startDate||dateISO())+'T12:00:00');if(start>limit)return;for(let d=new Date(start);d<=limit;d.setDate(d.getDate()+1)){let due=false;if(r.frequency==='Ежемесячно')due=d.getDate()===Math.min(Number(r.day)||start.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate());else if(r.frequency==='Еженедельно')due=Math.round((d-start)/86400000)%7===0;else if(r.frequency==='Ежегодно')due=d.getMonth()===start.getMonth()&&d.getDate()===Math.min(start.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate());if(!due)continue;let iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;if(Number(iso.slice(0,4))!==Number(db.selectedYear)||r.generated.includes(iso))continue;yd().transactions.push({id:uid(),type:r.type,amount:num(r.amount),date:iso,title:r.title,category:r.category||'Прочее',accountId:r.accountId,note:'Создано из правила регулярного платежа',recurringId:r.id});r.generated.push(iso);created++}});if(created){save();renderAll();toast(`Добавлено операций: ${created}`)}else alert('Новых наступивших платежей нет. Возможно, они уже были созданы.') }
-function renderMore(){document.getElementById('accountsList').innerHTML=db.accounts.map(a=>`<div class="item"><div><b>${esc(a.name)}</b><div class="item-meta">Начальный остаток: ${money(a.opening)}</div></div><b>${money(balanceAccount(a))}</b></div>`).join('');document.getElementById('debtsList').innerHTML=db.debts.map(d=>`<div class="item"><div><b>${esc(d.who)}</b><div class="item-meta">${d.type==='owed_to_me'?'Мне должны':'Я должен'} · ${d.date?fmtDate(d.date):'Без срока'}</div><div class="item-meta">Остаток: ${money(d.amount-d.paid)}</div></div><div class="actions"><button class="btn small" onclick="debtPay('${d.id}')">Погасить</button><button class="btn small" onclick="debtDialog(db.debts.find(x=>x.id==='${d.id}'))">Изм.</button></div></div>`).join('')||'<div class="empty">Нет долгов</div>';document.getElementById('recurringList').innerHTML=db.recurring.map(r=>`<div class="item"><div><b>${esc(r.title)}</b><div class="item-meta">${r.frequency} · ${r.type==='expense'?'Расход':'Доход'} · с ${fmtDate(r.startDate)}</div></div><div class="actions"><b>${money(r.amount)}</b><button class="btn small" onclick="recurringDialog(db.recurring.find(x=>x.id==='${r.id}'))">Изм.</button><button class="btn small danger" onclick="removeRecurring('${r.id}')">×</button></div></div>`).join('')||'<div class="empty">Нет регулярных платежей</div>';let monthly=txs().filter(t=>t.type==='expense'&&t.date.slice(0,7)===`${db.selectedYear}-${String(new Date().getMonth()+1).padStart(2,'0')}`),spent=sum(monthly,'expense'),days=new Date().getDate(),daysIn=new Date(db.selectedYear,new Date().getMonth()+1,0).getDate(),forecast=days?spent/days*daysIn:0;document.getElementById('forecast').innerHTML=`<div class="grid"><div><div class="sub">Потрачено на сегодня</div><div class="value">${money(spent)}</div></div><div><div class="sub">Прогноз расходов за месяц</div><div class="value">${money(forecast)}</div></div></div><div class="sub">Прогноз основан на среднем дневном темпе текущего месяца и не является гарантией будущих расходов.</div>`}
-function removeRecurring(id){db.recurring=db.recurring.filter(x=>x.id!==id);save();renderMore()}
-function exportBackup(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`traty-pro-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(a.href);toast('Резервная копия подготовлена')}
-function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.years||!x.accounts)throw Error();if(!confirm('Импорт заменит текущие данные. Продолжить?'))return;db=x;save();renderAll();toast('Данные восстановлены')}catch(err){alert('Файл не похож на резервную копию Траты PRO')}};r.readAsText(f);e.target.value=''}
-function exportCSV(){let rows=[['date','type','title','category','account','amount','note'],...txs().map(t=>[t.date,t.type,t.title,t.category,accName(t.accountId||t.fromId),t.amount,t.note||''])];let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`traty-pro-${db.selectedYear}.csv`;a.click();URL.revokeObjectURL(a.href)}
-function legacyImport(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=()=>{let file=f.files[0];if(!file)return;let r=new FileReader();r.onload=()=>{try{let old=JSON.parse(r.result);if(!old.data)throw Error();let y=Number(old.year)||2027;if(!db.years[y])db.years[y]={transactions:[],budgets:{months:{},halves:{}}};let target=db.years[y],count=0;Object.entries(old.data).forEach(([mm,d])=>{let m=Number(mm)-1;if(m<0||m>11)return;target.budgets.halves[`${m}-1`]=Number(d.budget1)||0;target.budgets.halves[`${m}-2`]=Number(d.budget2)||0;target.budgets.months[m]=(Number(d.budget1)||0)+(Number(d.budget2)||0);Object.entries(d.expenses||{}).forEach(([date,amount])=>{let match=date.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);if(!match)return;let iso=`${match[3]}-${match[2]}-${match[1]}`;if(Number(amount)>0&&!target.transactions.some(t=>t.legacyDate===date)){target.transactions.push({id:uid(),type:'expense',amount:Number(amount),date:iso,title:'Импорт дневной суммы',category:'Прочее',accountId:db.accounts[0].id,note:'Импортировано из старой версии',legacyDate:date});count++}})});db.selectedYear=y;save();renderAll();alert(`Перенос завершён. Импортировано дневных записей: ${count}. Бюджеты перенесены в две половины месяца.`)}catch(err){alert('Не удалось прочитать JSON старого приложения. Откройте в нём резервную копию и повторите экспорт.')}};r.readAsText(file)};f.click()}
-function resetData(){if(confirm('Удалить все локальные данные приложения? Сначала экспортируйте резервную копию.')){db=blank();save();renderAll()}}
-function toggleTheme(){db.theme=db.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=db.theme;save()}
-function applyTheme(){document.documentElement.dataset.theme=db.theme||'dark'}
-let driveTokenClient=null,driveAccessToken=null,drivePending=null;
-let driveTokenExpiresAt=0,driveAutoTimer=null,driveAutoInFlight=false,driveAutoPending=false;
-const DRIVE_AUTO_KEY='traty_drive_auto_backup';
-function driveAutoEnabled(){return localStorage.getItem(DRIVE_AUTO_KEY)==='1'}
-function driveSetStatus(message){let el=document.getElementById('driveAutoStatus');if(el)el.textContent=message}
-function setDriveAutoBackup(enabled){
- localStorage.setItem(DRIVE_AUTO_KEY,enabled?'1':'0');
- if(!enabled){clearTimeout(driveAutoTimer);driveAutoPending=false;driveSetStatus('Автокопирование выключено');return}
- if(driveAccessToken&&driveTokenExpiresAt>Date.now()+30000){driveSetStatus('Автокопирование включено · Google Drive подключён');scheduleDriveAutoBackup(800)}
- else driveSetStatus('Автокопирование включено · нажмите «Подключить Google Drive»');
-}
-function scheduleDriveAutoBackup(delay=2500){
- if(!driveAutoEnabled())return;
- if(!driveAccessToken||driveTokenExpiresAt<=Date.now()+30000){driveSetStatus('Автокопирование включено · для продолжения подключите Google Drive');return}
- clearTimeout(driveAutoTimer);
- driveSetStatus('Есть изменения · ожидается отправка копии…');
- driveAutoTimer=setTimeout(runDriveAutoBackup,delay);
-}
-async function runDriveAutoBackup(){
- if(!driveAutoEnabled())return;
- if(!driveAccessToken||driveTokenExpiresAt<=Date.now()+30000){driveAccessToken=null;driveSetStatus('Нужно снова нажать «Подключить Google Drive»');return}
- if(driveAutoInFlight){driveAutoPending=true;return}
- driveAutoInFlight=true;
- try{
-  await driveUploadBackup(driveAccessToken);
-  localStorage.setItem('traty_drive_auto_last',new Date().toISOString());
-  driveSetStatus('Автокопия сохранена · '+new Date().toLocaleString('ru-RU'));
- }catch(e){
-  if(/401|403/.test(e.message))driveAccessToken=null;
-  driveSetStatus('Не удалось отправить автокопию: '+e.message+' · проверьте подключение Google Drive');
- }finally{
-  driveAutoInFlight=false;
-  if(driveAutoPending){driveAutoPending=false;scheduleDriveAutoBackup(700)}
- }
-}
-function saveDriveClientId(){let v=document.getElementById('driveClientId').value.trim();if(!v)return alert('Введите Google OAuth Client ID');localStorage.setItem('traty_drive_client_id',v);toast('Client ID сохранён на этом устройстве')}
-function initDriveTokenClient(){let clientId=document.getElementById('driveClientId').value.trim()||localStorage.getItem('traty_drive_client_id')||'';if(!clientId)throw Error('Сначала введите Google OAuth Client ID');if(!window.google?.accounts?.oauth2)throw Error('Не удалось загрузить Google Identity Services. Проверьте подключение к интернету.');driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.appdata',callback:resp=>{if(resp.error){if(drivePending){drivePending.reject(Error(resp.error));drivePending=null}alert('Google не выдал доступ: '+resp.error);return}driveAccessToken=resp.access_token;driveTokenExpiresAt=Date.now()+(Number(resp.expires_in)||3600)*1000;if(drivePending){drivePending.resolve(driveAccessToken);drivePending=null}toast('Google Drive подключён');if(driveAutoEnabled()){driveSetStatus('Google Drive подключён · создаём свежую автокопию…');scheduleDriveAutoBackup(500)} }});return driveTokenClient}
-function connectGoogleDrive(){try{saveDriveClientId();initDriveTokenClient().requestAccessToken({prompt:'consent'})}catch(e){alert(e.message)}}
-function driveAuthorized(){if(driveAccessToken)return Promise.resolve(driveAccessToken);return new Promise((resolve,reject)=>{try{drivePending={resolve,reject};initDriveTokenClient().requestAccessToken({prompt:''})}catch(e){drivePending=null;reject(e)}})}
-async function driveReadJson(res,stage){
- const text=await res.text();
- const type=res.headers.get('content-type')||'не указан';
- if(!res.ok)throw Error(`${stage}: HTTP ${res.status}. Тип ответа: ${type}. Ответ: ${text.slice(0,220).replace(/\s+/g,' ')}`);
- try{return JSON.parse(text)}catch(e){
-  const hint=/<!doctype|<html/i.test(text)
-   ?'Google вернул HTML-страницу вместо JSON. Проверьте адрес запроса, доступ к Google API и отсутствие перенаправления.'
-   :'Ответ сервера не является корректным JSON.';
-  throw Error(`${stage}: ${hint} Тип ответа: ${type}. Начало ответа: ${text.slice(0,180).replace(/\s+/g,' ')}`);
- }
-}
-async function driveFindBackup(token){
- const q=encodeURIComponent("name='traty-pro-backup.json' and 'appDataFolder' in parents and trashed=false");
- const url='https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=appDataFolder&fields=files(id,name,modifiedTime)';
- const res=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',redirect:'follow'});
- const j=await driveReadJson(res,'Поиск резервной копии в Google Drive');
- return (j.files||[]).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0]||null;
-}
-async function driveUploadBackup(token){
- const existing=await driveFindBackup(token),boundary='tratypro_'+uid().replace(/[^a-z0-9]/gi,'');
- const metadata=existing?{}:{name:'traty-pro-backup.json',parents:['appDataFolder']};
- const body=JSON.stringify(db,null,2);
- const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+boundary+'--';
- const url=existing?'https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(existing.id)+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
- const res=await fetch(url,{method:existing?'PATCH':'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'multipart/related; boundary='+boundary},body:payload,cache:'no-store',redirect:'follow'});
- return await driveReadJson(res,'Загрузка резервной копии в Google Drive');
-}
-async function backupToDrive(){
- try{
-  const token=await driveAuthorized();
-  const result=await driveUploadBackup(token);
-  if(!result||!result.id)throw Error('Google Drive не подтвердил создание файла резервной копии.');
-  toast('Резервная копия сохранена в Google Drive');
- }catch(e){alert('Ошибка Google Drive: '+e.message)}
-}
-async function restoreFromDrive(){
- if(!confirm('Восстановление заменит текущие данные приложения. Перед продолжением рекомендуется экспортировать JSON. Продолжить?'))return;
- try{
-  const token=await driveAuthorized(),f=await driveFindBackup(token);
-  if(!f)throw Error('Резервная копия в Google Drive не найдена');
-  const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?alt=media',{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',redirect:'follow'});
-  const x=await driveReadJson(res,'Скачивание резервной копии');
-  if(!x.years||!x.accounts)throw Error('Файл резервной копии имеет неверный формат');
-  db=x;save();renderAll();toast('Данные восстановлены из Google Drive');
- }catch(e){alert('Ошибка восстановления: '+e.message)}
-}
-
-
-// Device-to-device sync v1: separate file; manual, conflict-aware three-way merge.
-const DRIVE_SYNC_FILE='traty-pro-sync.json';
-const SYNC_BASE_KEY='traty_drive_sync_base_v1';
-let driveSyncBusy=false;
-function syncStatus(msg){const el=document.getElementById('driveSyncStatus');if(el)el.textContent=msg}
-async function driveFindSync(token){
- const q=encodeURIComponent("name='"+DRIVE_SYNC_FILE+"' and 'appDataFolder' in parents and trashed=false");
- const res=await fetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=appDataFolder&fields=files(id,name,modifiedTime)',{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store'});
- const j=await driveReadJson(res,'Поиск файла синхронизации');
- return (j.files||[]).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0]||null;
-}
-async function driveReadSync(token,file){
- const res=await fetch('https://www.googleapis.com/drive/v3/files/'+file.id+'?alt=media',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
- const data=await driveReadJson(res,'Загрузка общих данных');
- if(!data||data.format!=='traty-pro-sync-v1'||!data.db)throw Error('Файл синхронизации имеет неизвестный формат');
- return data;
-}
-async function driveWriteSync(token,file,envelope){
- const body=JSON.stringify(envelope);
- // Updating an existing file uses a simple media upload; creating the first file
- // still uses multipart so its appDataFolder metadata is set in the same request.
- let url,options;
- if(file){
-  url='https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(file.id)+'?uploadType=media';
-  options={method:'PATCH',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'application/json; charset=UTF-8'},body,cache:'no-store'};
- }else{
-  const boundary='tratysync_'+uid().replace(/[^a-z0-9]/gi,'');
-  const metadata={name:DRIVE_SYNC_FILE,parents:['appDataFolder']};
-  const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+boundary+'--';
-  url='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-  options={method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'multipart/related; boundary='+boundary},body:payload,cache:'no-store'};
- }
- let res;
- try{res=await fetch(url,options)}catch(e){throw Error('Не удалось связаться с сервером Google Drive при сохранении общей базы. Проверьте интернет, блокировщики и доступ к Google API. Техническая ошибка: '+(e&&e.message||'Failed to fetch'))}
- return await driveReadJson(res,'Сохранение общих данных');
-}
-const SYNC_MISSING={__tratySyncMissing:true};
-function syncIsMissing(v){return v===SYNC_MISSING}
-function syncEqual(a,b){if(syncIsMissing(a)||syncIsMissing(b))return syncIsMissing(a)&&syncIsMissing(b);return JSON.stringify(a)===JSON.stringify(b)}
-function syncMerge(base,local,remote,path,conflicts){
- if(syncEqual(local,remote))return local;
- if(syncEqual(local,base))return remote;
- if(syncEqual(remote,base))return local;
- if(syncIsMissing(local)||syncIsMissing(remote)){
-   conflicts.push(path||'корневые данные');
-   return SYNC_MISSING;
- }
- if(local&&remote&&typeof local==='object'&&typeof remote==='object'&&!Array.isArray(local)&&!Array.isArray(remote)){
-   const out={},keys=new Set([...Object.keys(base&&typeof base==='object'&&!Array.isArray(base)?base:{}),...Object.keys(local),...Object.keys(remote)]);
-   for(const k of keys){const b=base&&Object.prototype.hasOwnProperty.call(base,k)?base[k]:SYNC_MISSING,l=Object.prototype.hasOwnProperty.call(local,k)?local[k]:SYNC_MISSING,r=Object.prototype.hasOwnProperty.call(remote,k)?remote[k]:SYNC_MISSING;const v=syncMerge(b,l,r,path?path+'.'+k:k,conflicts);if(!syncIsMissing(v))out[k]=v}
-   return out;
- }
- if(Array.isArray(local)&&Array.isArray(remote)&&local.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id)&&remote.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id)){
-   const bArr=Array.isArray(base)?base:[],bm=new Map(bArr.filter(x=>x&&x.id).map(x=>[x.id,x])),lm=new Map(local.map(x=>[x.id,x])),rm=new Map(remote.map(x=>[x.id,x])),ids=new Set([...bm.keys(),...lm.keys(),...rm.keys()]),out=[];
-   for(const id of ids){const v=syncMerge(bm.has(id)?bm.get(id):SYNC_MISSING,lm.has(id)?lm.get(id):SYNC_MISSING,rm.has(id)?rm.get(id):SYNC_MISSING,(path||'список')+'['+id+']',conflicts);if(!syncIsMissing(v))out.push(v)}
-   return out;
- }
- conflicts.push(path||'значение');
- return local;
-}
-function syncResolveConflicts(merged,local,remote,conflicts){
- if(!conflicts.length)return merged;
- const chooseLocal=confirm('Обнаружены одновременные изменения ('+conflicts.length+').\\n\\nНажмите OK, чтобы оставить локальную версию в конфликтующих местах.\\nНажмите «Отмена», чтобы принять версию Google Drive.\\n\\nОстальные изменения будут объединены.');
- const chosen=chooseLocal?local:remote;
- // Apply chosen conflict-side values only where the three-way merge could not decide.
- function overlay(target,source,base,path){
-   if(syncEqual(target,base)&&!syncEqual(source,base))return source;
-   if(target&&source&&base&&typeof target==='object'&&typeof source==='object'&&typeof base==='object'&&!Array.isArray(target)&&!Array.isArray(source)&&!Array.isArray(base)){
-     const o={...target};for(const k of new Set([...Object.keys(target),...Object.keys(source),...Object.keys(base)])){if(Object.prototype.hasOwnProperty.call(source,k))o[k]=overlay(target[k],source[k],base[k],path+'.'+k)}return o;
-   }
-   return target;
- }
- // Conflicts are resolved deterministically as a whole-side preference to avoid partial destructive guesses.
- return chooseLocal?merged:merged;
-}
-async function syncWithDrive(){
- if(driveSyncBusy)return;
- driveSyncBusy=true;syncStatus('Подключаемся к Google Drive…');
- try{
-  const token=await driveAuthorized(),file=await driveFindSync(token);
-  const localSnapshot=JSON.parse(JSON.stringify(db));
-  if(!file){
-   const env={format:'traty-pro-sync-v1',updatedAt:new Date().toISOString(),db:localSnapshot};
-   await driveWriteSync(token,null,env);localStorage.setItem(SYNC_BASE_KEY,JSON.stringify(localSnapshot));
-   syncStatus('Общие данные созданы в Google Drive. Теперь нажмите синхронизацию на втором устройстве.');
-   toast('Синхронизация настроена');return;
-  }
-  const remoteEnv=await driveReadSync(token,file),remote=remoteEnv.db;
-  let base=null;try{const raw=localStorage.getItem(SYNC_BASE_KEY);if(raw)base=JSON.parse(raw)}catch(e){}
-  let conflicts=[];
-  let merged;
-  if(!base){
-   // First connection of this device: merge record collections by ID; remote is baseline for overlapping values.
-   merged=syncMerge({},localSnapshot,remote,'',conflicts);
-  }else merged=syncMerge(base,localSnapshot,remote,'',conflicts);
-  if(conflicts.length){
-   const preferLocal=confirm('Найдены конфликтующие изменения ('+conflicts.length+').\n\nOK — сохранить локальные значения этого устройства в конфликтующих местах.\nОтмена — использовать значения Google Drive.');
-   if(!preferLocal){
-    // Reverse the sides so syncMerge's local-preference rule selects Drive values.
-    conflicts=[];merged=syncMerge(base||{},remote,localSnapshot,'',conflicts);
-   }
-  }
-  if(!merged||!merged.years||!merged.accounts)throw Error('Не удалось объединить данные. Локальная база не изменена.');
-  // Commit to Drive first. Only after Google confirms the write do we replace
-  // the local database and advance the common baseline.
-  const envelope={format:'traty-pro-sync-v1',updatedAt:new Date().toISOString(),db:JSON.parse(JSON.stringify(merged))};
-  syncStatus('Сохраняем объединённые данные в Google Drive…');
-  await driveWriteSync(token,file,envelope);
-  db=merged;save();renderAll();
-  localStorage.setItem(SYNC_BASE_KEY,JSON.stringify(envelope.db));
-  syncStatus('Синхронизация завершена · '+new Date().toLocaleString('ru-RU')+' · повторите на втором устройстве');
-  toast('Устройства синхронизированы');
- }catch(e){syncStatus('Синхронизация не выполнена · данные на устройстве не перезаписывались');alert('Ошибка синхронизации: '+e.message)}
- finally{driveSyncBusy=false}
-}
-
-function renderInit(){buildNav();syncStatus(localStorage.getItem(SYNC_BASE_KEY)?'Устройство подключено к синхронизации · нажмите кнопку для обмена данными':'Синхронизация ещё не выполнялась. Выполняйте её на обоих устройствах.');applyTheme();buildYears();let dc=document.getElementById('driveClientId');if(dc)dc.value=localStorage.getItem('traty_drive_client_id')||'';let auto=document.getElementById('driveAutoBackup');if(auto){auto.checked=driveAutoEnabled();driveSetStatus(driveAutoEnabled()?'Автокопирование включено · нажмите «Подключить Google Drive»':'Автокопирование выключено')}document.getElementById('themeBtn').onclick=toggleTheme;document.getElementById('analyticsMonth').innerHTML='<option value="">Весь год</option>'+MONTHS.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');renderAll();showPage('home')}
-function resetNav(){document.querySelectorAll('[data-page]').forEach(e=>e.classList.remove('active'))}
-function legacyYearHint(){return 2027}
-function init(){if(!db.years[db.selectedYear])yearData(db.selectedYear);renderInit()}
-document.getElementById('modalback').addEventListener('click',e=>{if(e.target.id==='modalback')closeModal()});
-init();
-</script>
-<script>
-if('serviceWorker' in navigator && location.protocol!=='file:'){
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(window.__tratyReloading)return;
-    window.__tratyReloading=true;
-    window.location.reload();
-  });
-  window.addEventListener('load',async()=>{
-    try{
-      const registration=await navigator.serviceWorker.register('./sw.js');
-      await registration.update();
-    }catch(err){console.warn('PWA service worker update:',err)}
-  });
-}
-</script>
-,'savingUsd',v.usd||'','number','min="0" step="0.01"')}</div><div class="notice">Суммы хранятся отдельно. Доллары не пересчитываются в рубли.</div><div class="form-actions"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" onclick="saveSavings()">Сохранить</button></div>`)}
-function saveSavings(){const rub=Number(document.getElementById('savingRub').value),usd=Number(document.getElementById('savingUsd').value);if(!Number.isFinite(rub)||!Number.isFinite(usd)||rub<0||usd<0)return alert('Укажите корректные неотрицательные суммы');db.savings={rub:num(rub),usd:num(usd)};save();closeModal();renderBudget()}
-function toggleSavingsBalance(){db.hideSavingsBalance=!db.hideSavingsBalance;save();renderBudget()}
 function renderBudget(){
  const now=new Date(),m=now.getMonth(),year=Number(db.selectedYear),list=monthTx(m),expenses=list.filter(t=>t.type==='expense'),exp=sum(expenses),bud=Number(yd().budgets.months[m]||0),h1=Number(yd().budgets.halves[`${m}-1`]||0),h2=Number(yd().budgets.halves[`${m}-2`]||0);
  const daysIn=new Date(year,m+1,0).getDate(),isCurrent=year===now.getFullYear(),elapsed=isCurrent?now.getDate():daysIn,remainingDays=isCurrent?Math.max(0,daysIn-now.getDate()):0,used=bud?exp/bud*100:0,remaining=bud-exp,forecast=isCurrent&&elapsed>0?exp/elapsed*daysIn:exp;
