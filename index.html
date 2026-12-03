@@ -52,7 +52,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1
  <div class="grid" id="budgetMetrics"></div>
   <div class="card section" id="budgetControl"></div>
  <div class="grid section" id="halfBudgets"></div>
- <div class="card section" id="savingsCard"><div class="section-title"><h3>Накопления</h3><div class="actions"><button class="btn small" onclick="toggleSavingsBalance()" id="savingsVisibilityBtn">◌ Скрыть</button><button class="btn small primary" onclick="editSavings()">Изменить</button></div></div><div class="grid" id="savingsMetrics"></div><div class="sub" style="margin-top:8px">Рубли и доллары учитываются отдельно. Конвертация валют не выполняется.</div></div>
+ <div class="card section" id="savingsCard"><div class="section-title"><h3>Накопления</h3><div class="actions"><button class="btn small" onclick="toggleSavingsBalance()" id="savingsVisibilityBtn">◌ Скрыть</button><button class="btn small primary" onclick="editSavings()">Изменить</button></div></div><div class="grid" id="savingsMetrics" style="grid-template-columns:1fr"></div><div class="sub" style="margin-top:8px">Рубли и доллары учитываются отдельно. Конвертация валют не выполняется.</div></div>
  <div class="card section"><div class="section-title"><h3>Лимиты категорий</h3><button class="btn small" onclick="addLimit()">＋ Лимит</button></div><div id="limitsList"></div></div>
 </section>
 <section class="page" id="page-analytics">
