@@ -236,7 +236,7 @@ function removeExpenseCategory(index){
  cats.splice(index,1);save();manageExpenseCategories();renderAll();
 }
 
-let codeReader=null,codeScanControls=null,codeScanBusy=false,lastScannedCode='';
+let codeReader=null,codeScanControls=null,codeScanBusy=false,lastScannedCode='',codeProductName='',codeProductCategory='';
 function openCodeScanner(){
  const body='<div class="notice">Наведите камеру на штрихкод товара или QR-код. Для товарного штрихкода приложение попробует найти карточку продукта в каталоге. Цена покупки по коду обычно не определяется.</div>'+
  '<div class="toolbar" style="flex-wrap:wrap"><button class="btn primary" onclick="startCodeCamera()">Включить камеру</button><label class="btn" for="codeImageInput">Считать с фото</label><input id="codeImageInput" type="file" accept="image/*" hidden onchange="scanCodeImage(this.files&&this.files[0])"></div>'+
@@ -293,16 +293,18 @@ async function handleScannedCode(raw){
    const data=await response.json(),p=data.product;
    if(data.status===1&&p){
     const name=[p.product_name,p.brands].filter(Boolean).join(' — ')||'Товар без названия';
-    const category=receiptGuessCategory(name+' '+(p.categories||''));
-    box.innerHTML='<div class="item-title">'+esc(name)+'</div><div class="item-meta">'+esc(p.quantity||'')+' · '+esc(p.categories||'')+'</div><div class="sub" style="margin-top:8px">Штрихкод: '+esc(lastScannedCode)+' · Категория-подсказка: '+esc(category)+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromCode('+JSON.stringify(name)+','+JSON.stringify(category)+')">Добавить расход</button></div><div class="sub">Данные товара из каталога Open Food Facts. Цена и дата покупки не получены.</div>';
-   }else{box.innerHTML='<div class="item-title">Товар не найден в каталоге</div><div class="item-meta">Штрихкод: '+esc(lastScannedCode)+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromCode('+JSON.stringify('Товар по штрихкоду '+lastScannedCode)+',\'Прочее\')">Ввести покупку</button></div>'}
+    const category=receiptGuessCategory(name+' '+(p.categories||''));codeProductName=name;codeProductCategory=category;
+    box.innerHTML='<div class="item-title">'+esc(name)+'</div><div class="item-meta">'+esc(p.quantity||'')+' · '+esc(p.categories||'')+'</div><div class="sub" style="margin-top:8px">Штрихкод: '+esc(lastScannedCode)+' · Категория-подсказка: '+esc(category)+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromLookup()">Добавить расход</button></div><div class="sub">Данные товара из каталога Open Food Facts. Цена и дата покупки не получены.</div>';
+   }else{box.innerHTML='<div class="item-title">Товар не найден в каталоге</div><div class="item-meta">Штрихкод: '+esc(lastScannedCode)+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromCode('Товар по штрихкоду '+lastScannedCode,'Прочее')">Ввести покупку</button></div>'}
   }catch(e){box.innerHTML='<div class="item-title">Не удалось получить карточку товара</div><div class="item-meta">Штрихкод: '+esc(lastScannedCode)+'</div><div class="sub">Можно продолжить вручную. '+esc(e.message||'')+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать код</button><button class="btn primary" onclick="createExpenseFromCode('+JSON.stringify('Товар по штрихкоду '+lastScannedCode)+',\'Прочее\')">Ввести покупку</button></div>'}
  }else{
   const safeUrl=/^https?:\/\//i.test(lastScannedCode);
-  box.innerHTML='<div class="item-title">QR-код считан</div><div class="item-meta" style="overflow-wrap:anywhere">'+esc(lastScannedCode)+'</div><div class="notice" style="margin-top:10px">'+(safeUrl?'Это ссылка. Проверьте адрес перед открытием.':'QR содержит текст или данные, но не распознан как карточка товара.')+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать данные</button>'+(safeUrl?'<button class="btn" onclick="window.open('+JSON.stringify(lastScannedCode)+',\'_blank\',\'noopener\')">Открыть ссылку</button>':'')+'<button class="btn primary" onclick="createExpenseFromCode(\'Покупка по QR-коду\',\'Прочее\')">Создать расход</button></div>';
+  box.innerHTML='<div class="item-title">QR-код считан</div><div class="item-meta" style="overflow-wrap:anywhere">'+esc(lastScannedCode)+'</div><div class="notice" style="margin-top:10px">'+(safeUrl?'Это ссылка. Проверьте адрес перед открытием.':'QR содержит текст или данные, но не распознан как карточка товара.')+'</div><div class="form-actions"><button class="btn" onclick="copyScannedCode()">Копировать данные</button>'+(safeUrl?'<button class="btn" onclick="openScannedQrLink()">Открыть ссылку</button>':'')+'<button class="btn primary" onclick="createExpenseFromCode(\'Покупка по QR-коду\',\'Прочее\')">Создать расход</button></div>';
  }
  if(status)status.textContent='Сканирование завершено. При необходимости можно закрыть окно и считать следующий код.';codeScanBusy=false;
 }
+function createExpenseFromLookup(){createExpenseFromCode(codeProductName||'Товар',codeProductCategory||'Прочее')}
+function openScannedQrLink(){if(/^https?:\/\//i.test(lastScannedCode))window.open(lastScannedCode,'_blank','noopener')}
 function copyScannedCode(){if(lastScannedCode)navigator.clipboard?.writeText(lastScannedCode).then(()=>toast('Код скопирован')).catch(()=>alert(lastScannedCode))}
 function createExpenseFromCode(name,category){
  const cat=(db.categories.expense||[]).includes(category)?category:(db.categories.expense||[]).find(x=>x==='Прочее')||(db.categories.expense||[])[0]||'Прочее';
