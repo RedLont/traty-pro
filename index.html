@@ -124,7 +124,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
  <div class="grid" id="analyticsMetrics"></div>
  <div class="card section"><div class="section-title"><h3>Сравнение периодов</h3><span class="pill" id="comparisonPeriod"></span></div><div id="analyticsCompare" class="compare-grid"></div></div>
  <div class="card section"><div class="section-title"><h3>Изменение расходов по категориям</h3><span class="pill" id="categoryComparisonPeriod"></span></div><div class="sub">Сравнение с предыдущим месяцем или годом. Нажмите на категорию, чтобы открыть соответствующие операции.</div><div id="categoryComparison"></div></div>
- <div class="card section" id="inflationSection"><div class="section-title"><div><h3>Личная инфляция</h3><div class="sub">Изменение цен в вашей постоянной потребительской корзине</div></div><button class="btn small primary" onclick="inflationItemDialog()">＋ Позиция</button></div><div id="inflationSummary"></div><div class="section" id="inflationTrendSection"><div class="section-title"><h3>Динамика по месяцам</h3><span class="pill">Год к году</span></div><div id="inflationTrend"></div></div><div id="inflationItems" class="list" style="margin-top:12px"></div></div>
+ <div class="card section" id="inflationSection"><div class="section-title"><div><h3>Личная инфляция</h3><div class="sub">Автоматически по товарам из сохранённых чеков</div></div><button class="btn small primary" onclick="inflationItemDialog()">＋ Позиция</button></div><div id="inflationSummary"></div><div class="section" id="inflationTrendSection"><div class="section-title"><h3>Динамика по месяцам</h3><span class="pill">Год к году</span></div><div id="inflationTrend"></div></div><div id="inflationItems" class="list" style="margin-top:12px"></div></div>
  <div class="split section"><div class="card"><h3>Структура расходов</h3><div id="analyticsCats"></div></div><div class="card"><h3>Доходы и расходы по месяцам</h3><div class="sub">Нажмите на месяц, чтобы посмотреть его подробнее</div><div id="monthlyBars"></div><div class="chart-legend"><span><i class="legend-income"></i> Доходы</span><span><i class="legend-expense"></i> Расходы</span></div>
  <div class="card section"><div class="section-title"><h3>Умная аналитика</h3><span class="pill">Автоматические выводы</span></div><div class="sub">Выводы формируются по операциям выбранного периода. При небольшом количестве данных некоторые показатели могут быть недоступны.</div><div id="smartInsights" class="list" style="margin-top:12px"></div></div></div></div>
 </section>
@@ -658,10 +658,26 @@ function guessReceiptStore(lines){
 }
 function receiptItemHtml(item,i){
  const cats=[...new Set([...(db.categories.expense||CATS_EXP),item.category])];
- return '<div class="receipt-review-row" data-receipt-index="'+i+'"><div class="field receipt-item-name"><label>Позиция '+(i+1)+(item.quantity&&item.quantity!==1?' · количество: '+item.quantity:'')+'</label><input class="receipt-name" value="'+esc(item.name)+'"></div><div class="field"><label>Категория</label><select class="receipt-category">'+cats.map(c=>'<option value="'+esc(c)+'" '+(c===item.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="field"><label>Сумма, ₽</label><input class="receipt-amount" inputmode="decimal" oninput="receiptUpdateSum()" value="'+String(item.amount).replace(/"/g,'')+'"></div><div class="receipt-review-actions" style="grid-column:1/-1"><button class="btn small danger" onclick="receiptRemoveItem('+i+')">Удалить позицию</button></div></div>';
+ return '<div class="receipt-review-row" data-receipt-index="'+i+'" data-quantity="'+String(Number(item.quantity)||1)+'"><div class="field receipt-item-name"><label>Позиция '+(i+1)+(item.quantity&&item.quantity!==1?' · количество: '+item.quantity:'')+'</label><input class="receipt-name" value="'+esc(item.name)+'"></div><div class="field"><label>Категория</label><select class="receipt-category">'+cats.map(c=>'<option value="'+esc(c)+'" '+(c===item.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="field"><label>Сумма, ₽</label><input class="receipt-amount" inputmode="decimal" oninput="receiptUpdateSum()" value="'+String(item.amount).replace(/"/g,'')+'"></div><div class="receipt-review-actions" style="grid-column:1/-1"><button class="btn small danger" onclick="receiptRemoveItem('+i+')">Удалить позицию</button></div></div>';
 }
 function receiptCollectItems(){
- return [...document.querySelectorAll('#receiptItems .receipt-review-row')].map(row=>({name:row.querySelector('.receipt-name').value.trim(),category:row.querySelector('.receipt-category').value,amount:receiptMoney(row.querySelector('.receipt-amount').value)})).filter(x=>x.name&&x.amount>0);
+ return [...document.querySelectorAll('#receiptItems .receipt-review-row')].map(row=>({name:row.querySelector('.receipt-name').value.trim(),category:row.querySelector('.receipt-category').value,amount:receiptMoney(row.querySelector('.receipt-amount').value),quantity:Math.max(0.000001,Number(row.dataset.quantity)||1)})).filter(x=>x.name&&x.amount>0);
+}
+function inflationNormalizeName(name){return receiptNormalizeProductName(name).replace(/\\b(шт|штук|кг|г|гр|л|мл)\\b/g,'').replace(/\\s+/g,' ').trim()}
+function inflationRecordReceiptItems(items,date){
+ db.inflationBasket=Array.isArray(db.inflationBasket)?db.inflationBasket:[];
+ items.forEach(item=>{
+  const key=inflationNormalizeName(item.name);if(!key)return;
+  const quantity=Math.max(0.000001,Number(item.quantity)||1),unit=quantity!==1?'за единицу':'за упаковку';
+  const price=num(item.amount/quantity);if(!(price>0))return;
+  let basket=db.inflationBasket.find(x=>x.sourceKey===key);
+  if(!basket){basket={id:uid(),name:item.name.trim(),category:item.category||'Прочее',unit,sourceKey:key,prices:[]};db.inflationBasket.push(basket)}
+  basket.name=item.name.trim();basket.category=item.category||basket.category||'Прочее';basket.unit=unit;
+  basket.prices=Array.isArray(basket.prices)?basket.prices:[];
+  const existing=basket.prices.findIndex(p=>p.date===date);
+  const observation={date,price,quantity,amount:num(item.amount),source:'receipt'};
+  if(existing>=0)basket.prices[existing]=observation;else basket.prices.push(observation);
+ });
 }
 function receiptUpdateSum(){
  const items=receiptCollectItems(),sumItems=num(items.reduce((a,x)=>a+x.amount,0)),total=receiptMoney(document.getElementById('receiptTotal')?.value);
@@ -694,6 +710,7 @@ function saveReceiptDraft(){
  db.categories.expense=db.categories.expense||[...CATS_EXP];
  items.forEach(item=>{if(!db.categories.expense.includes(item.category))db.categories.expense.push(item.category)});
   items.forEach(item=>receiptLearnCategory(item.name,item.category));
+ inflationRecordReceiptItems(items,date);
  Object.entries(groups).forEach(([category,amount])=>txs().push({id:uid(),type:'expense',amount:num(amount),date,title:store?'Покупка: '+store:'Покупка по чеку',category,accountId,note:'Импорт из чека'+(time?' · '+time:'')+' · '+items.filter(x=>x.category===category).map(x=>x.name+(x.quantity&&x.quantity!==1?' × '+x.quantity:'')).join(', '),createdAt:now,updatedAt:now}));
  save();closeModal();renderAll();toast('Создано операций: '+Object.keys(groups).length);
 }
@@ -892,7 +909,7 @@ function renderInflationBasket(){
  }
  const change=index===null?null:(index-1)*100;
  renderInflationTrend(year,basket);
- summary.innerHTML=basket.length?`<div class="grid"><div class="card metric"><div class="label">Личная инфляция · год к году</div><div class="value ${change===null?'blue':change>0?'negative':change<0?'positive':'blue'}">${change===null?'Недостаточно данных':(change>0?'+':'')+change.toFixed(1).replace('.',',')+'%'}</div><div class="sub">${month?'Тот же месяц прошлого года':'Год к предыдущему году'}</div></div><div class="card metric"><div class="label">Сопоставимых позиций</div><div class="value">${comparable.length} из ${basket.length}</div><div class="sub">Нужны цены в обоих периодах</div></div></div><div class="sub" style="margin-top:8px">Индекс учитывает изменение цен одинаковых позиций. Вес категорий определяется расходами выбранного периода; внутри категории позиции имеют равный вес. Это личный ориентир, а не официальный индекс цен.</div>`:'<div class="empty">Добавьте первые товары или услуги в корзину, чтобы начать отслеживать личную инфляцию.</div>';
+ summary.innerHTML=basket.length?`<div class="grid"><div class="card metric"><div class="label">Личная инфляция · год к году</div><div class="value ${change===null?'blue':change>0?'negative':change<0?'positive':'blue'}">${change===null?'Недостаточно данных':(change>0?'+':'')+change.toFixed(1).replace('.',',')+'%'}</div><div class="sub">${month?'Тот же месяц прошлого года':'Год к предыдущему году'}</div></div><div class="card metric"><div class="label">Сопоставимых позиций</div><div class="value">${comparable.length} из ${basket.length}</div><div class="sub">Нужны цены в обоих периодах</div></div></div><div class="sub" style="margin-top:8px">Индекс учитывает изменение цен одинаковых позиций. Вес категорий определяется расходами выбранного периода; внутри категории позиции имеют равный вес. Это личный ориентир, а не официальный индекс цен.</div>`:'<div class="empty">Личная инфляция начнёт рассчитываться автоматически после сохранения чеков с повторяющимися товарами. История цен пополняется из покупок.</div>';
  host.innerHTML=rows.length?rows.map(x=>`<div class="item" style="align-items:flex-start"><div class="item-main"><div class="item-title">${esc(x.item.name)}</div><div class="sub">${esc(x.item.category)} · ${esc(x.item.unit)}</div><div class="sub">Цена: ${x.current?money(x.current.price)+' · '+fmtDate(x.current.date):'нет записи'} ${x.base?' · год назад: '+money(x.base.price):' · нет цены для сравнения'}</div><div class="sub">${x.ratio!==null?'Изменение: '+(x.ratio>1?'+':'')+((x.ratio-1)*100).toFixed(1).replace('.',',')+'%': 'Добавьте цену в сопоставимом периоде'}${x.stale?' · Цена не обновлялась более 90 дней':''}</div></div><div class="actions"><button class="btn small" onclick="inflationPriceDialog('${x.item.id}')">＋ Цена</button><button class="btn small danger" onclick="inflationDeleteItem('${x.item.id}')">Удалить</button></div></div>`).join(''):'';
 }
 
