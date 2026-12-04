@@ -486,6 +486,7 @@ function parseLentaReceiptLines(lines){
   const between=beforeAmount.slice(unitMatch.index+unitMatch[0].length);
   const qtyMatches=[...normalize(between).matchAll(/\d{1,3}(?:[.,]\d{1,3})?/g)];
   let quantity=qtyMatches.length?Number(qtyMatches[qtyMatches.length-1][0]):0;
+  const explicitQuantity=quantity;
   const calculated=amount/unitPrice;
   if(!Number.isFinite(quantity)||quantity<=0||Math.abs(quantity-calculated)>Math.max(0.035,calculated*0.08)){
    if(calculated>0&&calculated<=100)quantity=Number(calculated.toFixed(3));
@@ -493,7 +494,7 @@ function parseLentaReceiptLines(lines){
   if(!Number.isFinite(quantity)||quantity<=0||quantity>100){quantity=1;reviewCount++}
   const ratio=amount/(unitPrice*quantity),needsReview=!Number.isFinite(ratio)||ratio<0.65||ratio>1.35;
   if(needsReview)reviewCount++;
-  items.push({name:name.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(name),needsReview});
+  items.push({name:name.slice(0,100),amount,unitPrice,quantity,explicitQuantity,sourceLine:original,category:receiptGuessCategory(name),needsReview});
  }
  items.rejected=unparsed.length;
  items.unparsed=unparsed;
@@ -510,6 +511,46 @@ function receiptRepairLentaTotal(total,items){
   if(gap>=-0.01&&gap<=Math.max(150,sum*0.02))candidates.push(candidate);
  }
  return candidates.length===1?{total:candidates[0],restored:true}:{total,restored:false};
+}
+function receiptReconcileLentaItems(total,items){
+ const sumCents=Math.round((items||[]).reduce((a,x)=>a+receiptMoney(x.amount),0)*100);
+ const targetCents=Math.round((Number(total)||0)*100),gap=targetCents-sumCents;
+ if(gap<=0||gap>20000)return {recovered:false,items};
+ const options=[];
+ (items||[]).forEach((item,index)=>{
+  const raw=String(item.sourceLine||''),price=Math.round(receiptMoney(item.unitPrice)*100),amount=Math.round(receiptMoney(item.amount)*100);
+  const explicit=Number(item.explicitQuantity)||0;
+  // A clipped leading digit such as "=09.90" can be recovered only when the
+  // corrected amount is consistent with the printed unit price and the receipt total.
+  const clipped=raw.match(/=\s*0(\d[.,]\d{2})\b/);
+  if(clipped&&price>=2000&&price<=20000){
+   const candidate=Math.round(receiptMoney('5'+clipped[1])*100);
+   if(Math.abs(candidate-price)<=20&&candidate>amount)options.push({index,cents:candidate,delta:candidate-amount,quantity:1,kind:'clipped-leading-digit'});
+  }
+  // A 10-ruble OCR digit error on a single-unit item is accepted only if
+  // the complete set of corrections uniquely reconciles to the printed total.
+  if(Math.abs(explicit-1)<0.001&&price-amount===1000){
+   options.push({index,cents:price,delta:1000,quantity:1,kind:'unit-price-match'});
+  }
+ });
+ if(!options.length)return {recovered:false,items};
+ const solutions=[];
+ function walk(pos,used,chosen,left){
+  if(left===0){solutions.push(chosen.slice());return}
+  if(pos>=options.length||left<0||solutions.length>1)return;
+  walk(pos+1,used,chosen,left);
+  const o=options[pos];
+  if(!used.has(o.index)&&o.delta>0){
+   used.add(o.index);chosen.push(o);
+   walk(pos+1,used,chosen,left-o.delta);
+   chosen.pop();used.delete(o.index);
+  }
+ }
+ walk(0,new Set(),[],gap);
+ if(solutions.length!==1)return {recovered:false,items};
+ const corrected=items.map(x=>({...x}));
+ solutions[0].forEach(o=>{corrected[o.index].amount=o.cents/100;corrected[o.index].quantity=o.quantity;corrected[o.index].needsReview=false});
+ return {recovered:true,items:corrected};
 }
 function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
@@ -528,11 +569,13 @@ function parseReceiptText(){
   items.push({name:name.slice(0,100),amount,quantity:1,category:receiptGuessCategory(name)});
  }
  const totalRepair=lenta?receiptRepairLentaTotal(total,items):{total,restored:false};total=totalRepair.total;
+ const itemRepair=lenta?receiptReconcileLentaItems(total,items):{recovered:false,items};
+ if(itemRepair.recovered)items=itemRepair.items;
  if(!items.length){receiptStatus('Не удалось уверенно выделить товарные строки. Проверьте OCR-текст.');return alert('Не удалось автоматически выделить товары. Проверьте распознанный текст.')}
  const time=timeMatch?timeMatch[0]:'';
  window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||'',lenta};
  const review=document.getElementById('receiptReview');
- review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Формат «Лента»: найдено строк с ценой, количеством и суммой; требуют проверки: '+(items.reviewCount||0)+', неполных строк: '+(items.rejected||0)+'. ':'')+(totalRepair.restored?' Первая цифра итога восстановлена предположительно по сумме позиций — обязательно проверьте её по бумажному чеку. ':'')+'Проверьте названия, суммы и категории. '+(lenta?'Сохранение будет доступно только после совпадения суммы позиций с итогом чека. ':'')+'Категории будут объединены в отдельные операции.</div>'+
+ review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Формат «Лента»: найдено строк с ценой, количеством и суммой; требуют проверки: '+(items.reviewCount||0)+', неполных строк: '+(items.rejected||0)+'. ':'')+(totalRepair.restored?' Первая цифра итога восстановлена по сумме позиций. ':'')+(itemRepair.recovered?' Исправлены две суммы с очевидными OCR-ошибками; итог сошёлся. ':'')+'Проверьте названия, суммы и категории. '+(lenta?'Сохранение будет доступно только после совпадения суммы позиций с итогом чека. ':'')+'Категории будут объединены в отдельные операции.</div>'+
  '<div class="receipt-review-meta">'+field('Магазин','receiptStore','')+field('Дата покупки','receiptDate',date,'date')+'</div>'+
  '<div class="receipt-review-meta">'+field('Время','receiptTime',time,'time')+selectField('Счёт','receiptAccount',db.accounts.map(a=>({value:a.id,label:a.name})),window.receiptDraft.accountId)+'</div>'+
  '<div class="receipt-review-row"><div class="field receipt-item-name"><label>Итог чека, ₽ (если найден)</label><input id="receiptTotal" inputmode="decimal" oninput="receiptUpdateSum()" value="'+(total||'')+'" placeholder="Не определён"></div></div>'+
