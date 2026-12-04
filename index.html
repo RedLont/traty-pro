@@ -668,9 +668,9 @@ function inflationRecordReceiptItems(items,date){
  db.inflationBasket=Array.isArray(db.inflationBasket)?db.inflationBasket:[];
  items.forEach(item=>{
   const key=inflationNormalizeName(item.name);if(!key)return;
-  const quantity=Math.max(0.000001,Number(item.quantity)||1),unit=quantity!==1?'за единицу':'за упаковку';
+  const quantity=Math.max(0.000001,Number(item.quantity)||1),unit=quantity%1!==0?'за кг':quantity>1?'за штуку':'за упаковку';
   const price=num(item.amount/quantity);if(!(price>0))return;
-  let basket=db.inflationBasket.find(x=>x.sourceKey===key);
+  let basket=db.inflationBasket.find(x=>x.sourceKey===key||inflationNormalizeName(x.name)===key);
   if(!basket){basket={id:uid(),name:item.name.trim(),category:item.category||'Прочее',unit,sourceKey:key,prices:[]};db.inflationBasket.push(basket)}
   basket.name=item.name.trim();basket.category=item.category||basket.category||'Прочее';basket.unit=unit;
   basket.prices=Array.isArray(basket.prices)?basket.prices:[];
