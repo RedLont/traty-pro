@@ -378,7 +378,7 @@ function receiptDateFromText(text){
 function parseLentaReceiptLines(lines){
  const items=[];
  for(const line of lines){
-  if(/итого|к оплате|безналичными|сумма|ндс|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента/i.test(line))continue;
+  if(/итого|к оплате|безналичными|сумма|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента/i.test(line))continue;
   const am=line.match(/=\s*(\d{1,6}[.,]\d{2})/);if(!am)continue;
   const left=line.slice(0,am.index).trim();
   const um=left.match(/(\d{1,4}[.,]\d{2})\s*[#*xх×]?\s*(\d{1,4}(?:[.,]\d{1,3})?)\s*$/i);if(!um)continue;
