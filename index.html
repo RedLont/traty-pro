@@ -439,18 +439,17 @@ function receiptDateFromText(text){
  return dateISO();
 }
 function parseLentaReceiptLines(lines){
- const items=[];
+ const items=[],unparsed=[];
  const isService=line=>/(итого|к оплате|безналичными|сумма\s+ндс|сумма\s+покупки|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|спасибо|покупатель|адрес|телефон|штрихкод|артикул)/i.test(line);
- let rejected=0,reviewCount=0;
- const normalize=s=>String(s||'').replace(/[ОоО]/g,'0').replace(/[Зз]/g,'3').replace(/[Б]/g,'6').replace(/[|]/g,'1').replace(/,/g,'.');
- const moneyRe=/\d{1,6}[.,]\d{2}/g;
+ let reviewCount=0;
+ const normalize=s=>String(s||'').replace(/[ОоО]/g,'0').replace(/[Зз]/g,'3').replace(/[Б]/g,'6').replace(/[|]/g,'1').replace(/,/g,'.').replace(/(\d{1,4})\.\s+(\d{1,2})(?=\s|[*#=])/g,'$1.$2');
+ const moneyRe=/\d{1,6}[.,]\d{1,2}/g;
  const sepRe=/(?:=|—|–|-|~|:)/g;
  for(let i=0;i<lines.length;i++){
   const original=String(lines[i]||'').trim();
   if(!original||isService(original))continue;
-  const line=normalize(original);
-  const money=[...line.matchAll(moneyRe)];
-  if(money.length<2)continue;
+  const line=normalize(original),money=[...line.matchAll(moneyRe)];
+  if(money.length<2){if(/[а-яёa-z]/i.test(original)&&/\d/.test(original))unparsed.push(original);continue}
   const separators=[...line.matchAll(sepRe)];
   let amountMatch=null;
   for(let k=separators.length-1;k>=0;k--){
@@ -462,14 +461,12 @@ function parseLentaReceiptLines(lines){
    const last=money[money.length-1];
    if(/ндс|нс\s*\d{1,2}%?/i.test(line.slice(last.index+last[0].length)))amountMatch=last;
   }
-  if(!amountMatch)continue;
-  const amount=receiptMoney(amountMatch[0]);
-  const beforeAmount=line.slice(0,amountMatch.index);
-  const unitMatches=[...beforeAmount.matchAll(moneyRe)];
-  if(!unitMatches.length||amount<=0)continue;
+  if(!amountMatch){if(/[а-яёa-z]/i.test(original)&&/\d/.test(original))unparsed.push(original);continue}
+  const amount=receiptMoney(amountMatch[0]),beforeAmount=line.slice(0,amountMatch.index),unitMatches=[...beforeAmount.matchAll(moneyRe)];
+  if(!unitMatches.length||amount<=0){unparsed.push(original);continue}
   const unitMatch=unitMatches[0],unitPrice=receiptMoney(unitMatch[0]);
   const name=original.slice(0,unitMatch.index).replace(/[\s*#«»+!|:;,.—–-]+$/,'').trim();
-  if(name.length<3||!/[а-яёa-z]/i.test(name)||unitPrice<=0)continue;
+  if(name.length<3||!/[а-яёa-z]/i.test(name)||unitPrice<=0){unparsed.push(original);continue}
   const between=beforeAmount.slice(unitMatch.index+unitMatch[0].length);
   const qtyMatches=[...normalize(between).matchAll(/\d{1,3}(?:[.,]\d{1,3})?/g)];
   let quantity=qtyMatches.length?Number(qtyMatches[qtyMatches.length-1][0]):0;
@@ -482,7 +479,8 @@ function parseLentaReceiptLines(lines){
   if(needsReview)reviewCount++;
   items.push({name:name.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(name),needsReview});
  }
- items.rejected=rejected;
+ items.rejected=unparsed.length;
+ items.unparsed=unparsed;
  items.reviewCount=reviewCount;
  return items;
 }
