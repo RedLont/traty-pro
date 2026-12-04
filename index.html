@@ -838,6 +838,21 @@ function renderAnalytics(){
 
 function inflationPeriodEnd(year,month){return month?String(year)+'-'+String(month).padStart(2,'0')+'-31':String(year)+'-12-31'}
 function inflationLatestPrice(item,cutoff){return (item.prices||[]).filter(p=>p.date&&p.date<=cutoff&&Number(p.price)>0).sort((a,b)=>a.date.localeCompare(b.date)).slice(-1)[0]||null}
+function inflationCompareIndex(year,month,baseYear,baseMonth,basket){
+ const end=inflationPeriodEnd(year,month),baseEnd=inflationPeriodEnd(baseYear,baseMonth),weights={};
+ analyticsPeriodData(year,month).filter(t=>t.type==='expense').forEach(t=>{const cat=t.category||'Прочее';weights[cat]=(weights[cat]||0)+Number(t.amount||0)});
+ const weightTotal=Object.values(weights).reduce((a,v)=>a+v,0),groups={};
+ (basket||[]).forEach(item=>{const current=inflationLatestPrice(item,end),base=inflationLatestPrice(item,baseEnd);if(!current||!base)return;const cat=item.category||'Прочее';(groups[cat]||(groups[cat]=[])).push(current.price/base.price)});
+ const entries=Object.entries(groups);if(!entries.length)return {change:null,count:0};
+ const results=entries.map(([cat,values])=>({weight:weightTotal?(weights[cat]||0)/weightTotal:1/entries.length,ratio:values.reduce((a,v)=>a+v,0)/values.length}));
+ const sum=results.reduce((a,x)=>a+x.weight,0);
+ return sum?{change:(results.reduce((a,x)=>a+x.ratio*x.weight,0)/sum-1)*100,count:entries.reduce((a,[,v])=>a+v.length,0)}:{change:null,count:0};
+}
+function inflationMonthForCompare(year,basket,selectedMonth){
+ if(selectedMonth)return Number(selectedMonth);
+ const months=(basket||[]).flatMap(x=>(x.prices||[]).map(p=>p.date||'')).filter(d=>d.slice(0,4)===String(year)).map(d=>Number(d.slice(5,7))).filter(m=>m>=1&&m<=12);
+ return months.length?Math.max(...months):new Date().getFullYear()===year?new Date().getMonth()+1:12;
+}
 function inflationPeriodIndex(year,month,basket){
  const end=inflationPeriodEnd(year,month),baseEnd=inflationPeriodEnd(year-1,month),weights={};
  analyticsPeriodData(year,month).filter(t=>t.type==='expense').forEach(t=>{const c=t.category||'Прочее';weights[c]=(weights[c]||0)+Number(t.amount||0)});
@@ -909,7 +924,13 @@ function renderInflationBasket(){
  }
  const change=index===null?null:(index-1)*100;
  renderInflationTrend(year,basket);
- summary.innerHTML=basket.length?`<div class="grid"><div class="card metric"><div class="label">Личная инфляция · год к году</div><div class="value ${change===null?'blue':change>0?'negative':change<0?'positive':'blue'}">${change===null?'Недостаточно данных':(change>0?'+':'')+change.toFixed(1).replace('.',',')+'%'}</div><div class="sub">${month?'Тот же месяц прошлого года':'Год к предыдущему году'}</div></div><div class="card metric"><div class="label">Сопоставимых позиций</div><div class="value">${comparable.length} из ${basket.length}</div><div class="sub">Нужны цены в обоих периодах</div></div></div><div class="sub" style="margin-top:8px">Индекс учитывает изменение цен одинаковых позиций. Вес категорий определяется расходами выбранного периода; внутри категории позиции имеют равный вес. Это личный ориентир, а не официальный индекс цен.</div>`:'<div class="empty">Личная инфляция начнёт рассчитываться автоматически после сохранения чеков с повторяющимися товарами. История цен пополняется из покупок.</div>';
+ const momMonth=inflationMonthForCompare(year,basket,month),prevDate=new Date(year,momMonth-2,1),prevYear=prevDate.getFullYear(),prevMonth=String(prevDate.getMonth()+1).padStart(2,'0'),currentMonth=String(momMonth).padStart(2,'0');
+ const mom=inflationCompareIndex(year,currentMonth,prevYear,prevMonth,basket);
+ const yoy=inflationCompareIndex(year,month||'',year-1,month||'',basket);
+ const pct=v=>v.change===null?'Недостаточно данных':(v.change>0?'+':'')+v.change.toFixed(1).replace('.',',')+'%';
+ const cls=v=>v.change===null?'blue':v.change>0?'negative':v.change<0?'positive':'blue';
+ const monthLabel=MONTHS[momMonth-1]+' '+year;
+ summary.innerHTML=basket.length?`<div class="grid"><div class="card metric"><div class="label">Месяц к месяцу · MoM</div><div class="value ${cls(mom)}">${pct(mom)}</div><div class="sub">${monthLabel} к ${MONTHS[prevDate.getMonth()]} ${prevYear}</div></div><div class="card metric"><div class="label">Год к году · YoY</div><div class="value ${cls(yoy)}">${pct(yoy)}</div><div class="sub">${month?'Тот же месяц прошлого года':'Год целиком к предыдущему году'}</div></div><div class="card metric"><div class="label">Сопоставимых позиций</div><div class="value">${Math.max(mom.count,yoy.count)} из ${basket.length}</div><div class="sub">Товары с ценами в обоих периодах</div></div></div><div class="sub" style="margin-top:8px">Сравниваются цены одинаковых товаров. Вес категорий определяется расходами текущего периода; внутри категории позиции имеют равный вес. Это личный ориентир, а не официальный индекс цен.</div>`:'<div class="empty">Личная инфляция начнёт рассчитываться автоматически после сохранения чеков с повторяющимися товарами. История цен пополняется из покупок.</div>';
  host.innerHTML=rows.length?rows.map(x=>`<div class="item" style="align-items:flex-start"><div class="item-main"><div class="item-title">${esc(x.item.name)}</div><div class="sub">${esc(x.item.category)} · ${esc(x.item.unit)}</div><div class="sub">Цена: ${x.current?money(x.current.price)+' · '+fmtDate(x.current.date):'нет записи'} ${x.base?' · год назад: '+money(x.base.price):' · нет цены для сравнения'}</div><div class="sub">${x.ratio!==null?'Изменение: '+(x.ratio>1?'+':'')+((x.ratio-1)*100).toFixed(1).replace('.',',')+'%': 'Добавьте цену в сопоставимом периоде'}${x.stale?' · Цена не обновлялась более 90 дней':''}</div></div><div class="actions"><button class="btn small" onclick="inflationPriceDialog('${x.item.id}')">＋ Цена</button><button class="btn small danger" onclick="inflationDeleteItem('${x.item.id}')">Удалить</button></div></div>`).join(''):'';
 }
 
