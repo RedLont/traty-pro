@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-65-date-height-154';
+const CACHE='traty-pro-v1-65-remove-largest-expenses-154';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
