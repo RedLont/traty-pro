@@ -952,7 +952,7 @@ function renderInflationBasket(){
 
 function smartInsight(title,detail,kind='info'){
  const color=kind==='good'?'var(--green)':kind==='warn'?'var(--amber)':kind==='bad'?'var(--red)':'var(--blue)';
- return '<div class="item" style="align-items:flex-start"><span style="width:9px;height:9px;border-radius:50%;background:'+color+';margin-top:7px;flex:0 0 9px"></span><div class="item-main"><div class="item-title">'+esc(title)+'</div><div class="item-meta" style="white-space:normal">'+esc(detail)+'</div></div></div>';
+ return '<div class="smart-insight-row" style="display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:14px;align-items:start;padding:18px 0;border-bottom:1px solid var(--border);text-align:left"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:'+color+';margin-top:7px;display:block"></span><div style="min-width:0;width:100%;text-align:left"><div class="item-title" style="text-align:left;margin:0 0 6px">'+esc(title)+'</div><div class="item-meta" style="white-space:normal;text-align:left;line-height:1.5">'+esc(detail)+'</div></div></div>';
 }
 function smartMedian(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return 0;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
 function renderSmartInsights(list,year,month){
