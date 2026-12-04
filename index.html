@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.55 — личные финансы</title>
+<title>Траты PRO 1.56 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -99,13 +99,23 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 .tx-filters>select,.tx-filters>.tx-date input{height:64px;min-height:64px;box-sizing:border-box;padding:12px 14px;font-size:16px;line-height:1.2}
 .tx-filters>.tx-date{justify-content:flex-end;gap:4px}
 @media(max-width:600px){.tx-filters>.tx-date{grid-column:auto;display:flex;flex-direction:column;align-self:stretch;width:100%;min-width:0;max-width:100%;overflow:visible}.tx-filters>.tx-date input{height:64px;min-height:64px;width:100%;min-width:0;max-width:100%;padding:12px 8px;font-size:16px;box-sizing:border-box}}
+
+/* Budget overview cards: balanced 2x2 layout, matching the account summary style. */
+#budgetMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#budgetMetrics .budget-metric-card{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;min-height:164px;padding:20px}
+.budget-metric-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.budget-metric-top .label{font-size:15px;line-height:1.3}
+.budget-metric-mark{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:17px;line-height:1}
+#budgetMetrics .budget-metric-card .value{font-size:clamp(23px,3vw,30px);margin:14px 0 7px;overflow-wrap:anywhere}
+.budget-metric-note{font-size:14px;line-height:1.4;color:var(--muted);margin-top:auto}
+@media(max-width:560px){#budgetMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#budgetMetrics .budget-metric-card{min-height:150px;padding:14px}#budgetMetrics .budget-metric-top .label{font-size:12px}#budgetMetrics .budget-metric-mark{width:30px;height:30px;flex-basis:30px}#budgetMetrics .budget-metric-card .value{font-size:clamp(19px,5vw,24px);margin:12px 0 6px}.budget-metric-note{font-size:11px}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.54 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.56 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -772,7 +782,12 @@ function renderBudget(){
  const savingsBtn=document.getElementById('savingsVisibilityBtn');if(savingsBtn)savingsBtn.textContent=hiddenSavings?'◉ Показать':'◌ Скрыть';
  const now=new Date(),m=now.getMonth(),year=Number(db.selectedYear),list=monthTx(m),expenses=list.filter(t=>t.type==='expense'),exp=sum(expenses),bud=Number(yd().budgets.months[m]||0),h1=Number(yd().budgets.halves[`${m}-1`]||0),h2=Number(yd().budgets.halves[`${m}-2`]||0);
  const daysIn=new Date(year,m+1,0).getDate(),isCurrent=year===now.getFullYear(),elapsed=isCurrent?now.getDate():daysIn,remainingDays=isCurrent?Math.max(0,daysIn-now.getDate()):0,used=bud?exp/bud*100:0,remaining=bud-exp,forecast=isCurrent&&elapsed>0?exp/elapsed*daysIn:exp;
- document.getElementById('budgetMetrics').innerHTML=[['План месяца',valueHtml('monthPlan',bud)],['Потрачено',valueHtml('spent',exp)],['Остаток',valueHtml('remaining',remaining)],['Использовано',valueHtml('used',bud?Math.round(used)+'%':'—')]].map(x=>`<div class="card metric"><div class="label">${x[0]}</div><div class="value">${x[1]}</div></div>`).join('');
+ document.getElementById('budgetMetrics').innerHTML=[
+  ['План месяца',valueHtml('monthPlan',bud),'Месячный лимит расходов','◌'],
+  ['Потрачено',valueHtml('spent',exp),'С начала месяца','◉'],
+  ['Остаток',valueHtml('remaining',remaining),'Доступно до конца месяца','◌'],
+  ['Использовано',valueHtml('used',bud?Math.round(used)+'%':'—'),'От плана месяца','◉']
+].map(x=>`<div class="card metric budget-metric-card"><div class="budget-metric-top"><div class="label">${x[0]}</div><span class="budget-metric-mark" aria-hidden="true">${x[3]}</span></div><div class="value">${x[1]}</div><div class="budget-metric-note">${x[2]}</div></div>`).join('');
  const tone=used>=100?'var(--red)':used>=80?'var(--amber)':'var(--green)',alertText=!bud?'Укажите месячный бюджет, чтобы включить предупреждения и дневной ориентир.':used>=100?'Месячный бюджет исчерпан. Новые расходы увеличивают превышение.':used>=80?'Внимание: использовано не менее 80% месячного бюджета.':'Бюджет под контролем — использовано менее 80%.',daily=remainingDays>0&&bud>0?Math.max(0,remaining/remainingDays):null;
  document.getElementById('budgetControl').innerHTML=`<div class="section-title"><h3>Контроль бюджета</h3><span class="pill">${MONTHS[m]} ${year}</span></div><div class="notice" style="border-left:4px solid ${tone}"><strong>${alertText}</strong></div><div class="progress" style="height:12px"><i style="width:${bud?Math.min(100,Math.max(0,used)):0}%;background:${tone}"></i></div><div class="sub">${bud?'Освоено '+used.toFixed(1).replace('.',',')+'% бюджета':'Месячный бюджет не задан'}</div><div class="grid section"><div><div class="sub">Прогноз расходов за месяц</div><div class="value">${isCurrent?valueHtml('forecast',forecast):'—'}</div><div class="item-meta">${isCurrent&&bud?(forecast>bud?'Прогноз выше плана на '+valueHtml('forecastOver',forecast-bud):'Прогноз в пределах плана'):'Прогноз доступен только для текущего года'}</div></div><div><div class="sub">Рекомендуемый лимит в день</div><div class="value">${daily===null?'—':valueHtml('dailyLimit',daily)}</div><div class="item-meta">${daily===null?'Нужен текущий год и заданный бюджет':'На оставшиеся '+remainingDays+' дн.'}</div></div></div>`;
  const half=(idx,label,plan)=>{const from=idx===1?1:15,to=idx===1?14:daysIn,spent=expenses.filter(t=>{const d=Number(t.date.slice(8,10));return idx===1?d<=14:d>=15}).reduce((a,t)=>a+(Number(t.amount)||0),0),pct=plan?spent/plan*100:0;return `<div class="card"><div class="section-title"><h3>${label}</h3><span class="pill">${from}–${to}</span></div><div class="value">${valueHtml('half'+idx+'Plan',plan)}</div><div class="sub">Потрачено: ${valueHtml('half'+idx+'Spent',spent)}</div><div class="progress"><i style="width:${plan?Math.min(100,pct):0}%;background:${pct>=100?'var(--red)':pct>=80?'var(--amber)':'var(--green)'}"></i></div><div class="sub">Остаток: ${valueHtml('half'+idx+'Remaining',plan-spent)} · ${plan?Math.round(pct)+'%':'план не задан'}</div></div>`};
