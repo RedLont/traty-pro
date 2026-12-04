@@ -443,9 +443,6 @@ function parseLentaReceiptLines(lines){
  const isService=line=>/(итого|к оплате|безналичными|сумма\s+ндс|сумма\s+покупки|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|спасибо|покупатель|адрес|телефон|штрихкод|артикул)/i.test(line);
  let rejected=0,reviewCount=0;
  const clean=s=>String(s||'').replace(/[ОоО]/g,'0').replace(/[Зз]/g,'3').replace(/[Б]/g,'6').replace(/[|]/g,'1').replace(/,/g,'.');
- const money='(\\d{1,6}[.,]\\d{2})';
- // Supports common OCR substitutions for separators and multiplication signs.
- const rowRe=new RegExp('^(.*?)\\\\s+'+money+'\\\\s*[*xх×ж]?\\\\s*(\\\\d{1,3}(?:[.,]\\\\d{1,3})?)\\\\s*(?:=|—|–|-|~|:)\\\\s*'+money+'(?:\\\\s|$)','i');
  const fallbackRe=/^(.*?)\s+(\d{1,6}[.,]\d{2})\s*(?:[*xх×ж]|шт\.?\s*)?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:=|—|–|-|~|:)\s*(\d{1,6}[.,]\d{2})/i;
  const oneRe=/^(.*?)\s+(\d{1,6}[.,]\d{2})\s*(?:[*xх×ж]|шт\.?\s*)?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s+(\d{1,6}[.,]\d{2})\b/i;
  for(let i=0;i<lines.length;i++){
@@ -453,7 +450,6 @@ function parseLentaReceiptLines(lines){
   if(!line||isService(line))continue;
   let m=line.match(fallbackRe)||clean(line).match(fallbackRe)||line.match(oneRe)||clean(line).match(oneRe);
   if(!m){
-   // OCR occasionally puts the product name/price on one line and quantity/total on the next.
    const head=line.match(/^(.*?)\s+(\d{1,6}[.,]\d{2})\s*(?:[*xх×ж])?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*$/i);
    if(head){
     for(let j=i+1;j<Math.min(lines.length,i+3);j++){
