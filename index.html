@@ -401,8 +401,8 @@ async function processReceiptImage(file){
 function receiptMoney(v){let x=Number(String(v||'').replace(/\s/g,'').replace(',','.'));return Number.isFinite(x)&&x>0?num(x):0}
 function receiptGuessCategory(name){
  const n=String(name||'').toLocaleLowerCase('ru');
- if(/молок|хлеб|сыр|мяс|куриц|рыб|овощ|фрукт|яблок|банан|яйц|масл|круп|рис|макарон|кофе|чай|сок|вода|йогурт|творог|колбас|продукт|шоколад|сахар|мук|картоф|томат|огурц/.test(n))return 'Продукты';
- if(/шампун|мыл|порош|моющ|губк|чистящ|средств|туалетн|бумаг|салфет|пакет|стирк|кондиционер для белья/.test(n))return 'Бытовая химия';
+ if(/молок|хлеб|сыр|мяс|куриц|рыб|минтай|треск|сельд|лосос|форел|овощ|фрукт|яблок|банан|яйц|масл|круп|рис|макарон|кофе|чай|сок|вода|йогурт|творог|колбас|продукт|шоколад|сахар|мук|картоф|томат|огурц/.test(n))return 'Продукты';
+ if(/шампун|мыл|порош|моющ|губк|чистящ|средств|туалетн|бумаг|салфет|полотенц|пакет|стирк|кондиционер для белья/.test(n))return 'Бытовая химия';
  if(/зубн|щетк|дезодорант|крем|бритв|гигиен|проклад|тампон|космет|парфюм/.test(n))return 'Личная гигиена';
  if(/бензин|дизел|топлив|парковк|такси|проезд|метро|автобус/.test(n))return 'Транспорт';
  if(/аптек|лекарств|таблет|витамин|медицин/.test(n))return 'Здоровье';
@@ -418,14 +418,31 @@ function receiptDateFromText(text){
  return dateISO();
 }
 function parseLentaReceiptLines(lines){
- const items=[];
- for(const line of lines){
-  if(/итого|к оплате|безналичными|сумма|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента/i.test(line))continue;
-  const am=line.match(/=\s*(\d{1,6}[.,]\d{2})/);if(!am)continue;
-  const left=line.slice(0,am.index).trim();
-  const um=left.match(/(\d{1,4}[.,]\d{2})\s*[#*xх×]?\s*(\d{1,4}(?:[.,]\d{1,3})?)\s*$/i);if(!um)continue;
-  const name=left.slice(0,um.index).trim(),amount=receiptMoney(am[1]),unitPrice=receiptMoney(um[1]),quantity=Number(um[2].replace(',','.'));
-  if(name.length<2||!amount||!unitPrice||!Number.isFinite(quantity)||quantity<=0)continue;
+ const items=[],headerRe=/^(.*?)\s+(\d{1,4}[.,]\d{2})\s*(?:[#*xх×]\s*)?(\d{1,3}(?:[.,]\d{1,3})?)\s*$/i;
+ const isService=line=>/(итого|к оплате|безналичными|сумма|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|ндс|спасибо|покупатель|адрес|телефон)/i.test(line);
+ for(let i=0;i<lines.length;i++){
+  const line=String(lines[i]||'').trim();
+  if(!line||isService(line))continue;
+  let header=line,amountMatch=line.match(/=\s*(\d{1,6}[.,]\d{2})/);
+  if(amountMatch)header=line.slice(0,amountMatch.index).trim();
+  const match=header.match(headerRe);
+  if(!match)continue;
+  const name=match[1].replace(/^\s*\d+[.)]?\s*/,'').trim();
+  const unitPrice=receiptMoney(match[2]),quantity=Number(match[3].replace(',','.'));
+  if(name.length<2||!unitPrice||!Number.isFinite(quantity)||quantity<=0||quantity>100)continue;
+  if(!amountMatch){
+   for(let j=i+1;j<Math.min(lines.length,i+3);j++){
+    const next=String(lines[j]||'').trim();
+    if(!next)continue;
+    if(isService(next)||headerRe.test(next))break;
+    amountMatch=next.match(/^\s*=\s*(\d{1,6}[.,]\d{2})\b/);
+    if(amountMatch){i=j;break}
+    break;
+   }
+  }
+  if(!amountMatch)continue;
+  const amount=receiptMoney(amountMatch[1]);
+  if(!amount)continue;
   items.push({name:name.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(name)});
  }
  return items;
@@ -438,7 +455,7 @@ function parseReceiptText(){
  const timeMatch=raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
  const skip=/(итого|к оплате|всего|сдача|наличн|безнал|карта|банковск|терминал|кассир|кассовый|чек\s*№|фн\b|фд\b|фп\b|инн\b|ндс|скидка|сумма\s+ндс|возврат|оплачено|total|subtotal|thank|спасибо|покупатель|адрес|тел\.|телефон|смена|приход|продажа|документ)/i;
  const priceRe=/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:р\.?|руб\.?|₽)?\s*$/i;let items=lenta?parseLentaReceiptLines(lines):[];
- if(!items.length) for(const line of lines){
+ if(!lenta&&!items.length) for(const line of lines){
   if(skip.test(line)||/\b20\d{2}[./-]\d{1,2}[./-]\d{1,2}\b/.test(line)||/\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/.test(line))continue;
   const m=line.match(priceRe);if(!m)continue;
   const amount=receiptMoney(m[1]);if(!amount)continue;
@@ -457,7 +474,7 @@ function parseReceiptText(){
  '<div id="receiptItems">'+items.map((it,i)=>receiptItemHtml(it,i)).join('')+'</div>'+
  '<div class="receipt-review-actions"><button class="btn" onclick="receiptAddItem()">＋ Добавить позицию</button><button class="btn primary" onclick="saveReceiptDraft()">Сохранить операции</button></div>'+
  '<div id="receiptSum" class="receipt-review-total"></div>';
- document.getElementById('receiptStore').value=guessReceiptStore(lines);
+ document.getElementById('receiptStore').value=lenta?'Лента':guessReceiptStore(lines);
  receiptUpdateSum();receiptStatus('Разбор завершён. Перед сохранением обязательно проверьте результат.');
 }
 function guessReceiptStore(lines){
