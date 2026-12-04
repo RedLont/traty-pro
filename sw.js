@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-62-inflation-mom-yoy-150';
+const CACHE='traty-pro-v1-63-operations-header-152';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
