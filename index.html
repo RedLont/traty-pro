@@ -391,7 +391,7 @@ function parseLentaReceiptLines(lines){
 function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
  if(!raw.trim())return alert('Сначала распознайте чек или вставьте его текст.');
- const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),date=receiptDateFromText(raw);
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),date=receiptDateFromText(raw),lenta=/ООО\s*[«"]?ЛЕНТА|КАРТА\s*ЛЕНТА|ЛЕНТА/i.test(raw);
  const totalRe=/(?:итого|к оплате|всего|итог|total|сумма\s+покупки)[^\d]{0,18}(\d[\d\s]*[,.]\d{2}|\d{1,6})/i;
  let total=0;for(const line of lines){const m=line.match(totalRe);if(m){total=receiptMoney(m[1]);if(total)break}}
  const timeMatch=raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
@@ -403,13 +403,13 @@ function parseReceiptText(){
   const amount=receiptMoney(m[1]);if(!amount)continue;
   let name=line.slice(0,m.index).replace(/[\s*×xх\-:]+$/i,'').replace(/^\s*\d+[.)]?\s*/,'').trim();
   if(name.length<2||/^\d+$/.test(name)||/^(?:цена|кол-во|количество|шт|вес)$/i.test(name))continue;
-  items.push({name:name.slice(0,100),amount,category:receiptGuessCategory(name)});
+  items.push({name:name.slice(0,100),amount,quantity:1,category:receiptGuessCategory(name)});
  }
  if(!items.length){receiptStatus('Не удалось уверенно выделить товарные строки. Проверьте OCR-текст.');return alert('Не удалось автоматически выделить товары. Проверьте распознанный текст.')}
  const time=timeMatch?timeMatch[0]:'';
  window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||''};
  const review=document.getElementById('receiptReview');
- review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. Проверьте названия, суммы и категории. Категории будут объединены в отдельные операции.</div>'+
+ review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Обнаружен формат «Лента»: цена, количество и сумма строки. ':'')+'Проверьте названия, суммы и категории. Категории будут объединены в отдельные операции.</div>'+
  '<div class="receipt-review-meta">'+field('Магазин','receiptStore','')+field('Дата покупки','receiptDate',date,'date')+'</div>'+
  '<div class="receipt-review-meta">'+field('Время','receiptTime',time,'time')+selectField('Счёт','receiptAccount',db.accounts.map(a=>({value:a.id,label:a.name})),window.receiptDraft.accountId)+'</div>'+
  '<div class="receipt-review-row"><div class="field receipt-item-name"><label>Итог чека, ₽ (если найден)</label><input id="receiptTotal" inputmode="decimal" oninput="receiptUpdateSum()" value="'+(total||'')+'" placeholder="Не определён"></div></div>'+
@@ -458,7 +458,7 @@ function saveReceiptDraft(){
  const now=new Date().toISOString();
  db.categories.expense=db.categories.expense||[...CATS_EXP];
  items.forEach(item=>{if(!db.categories.expense.includes(item.category))db.categories.expense.push(item.category)});
- Object.entries(groups).forEach(([category,amount])=>txs().push({id:uid(),type:'expense',amount:num(amount),date,title:store?'Покупка: '+store:'Покупка по чеку',category,accountId,note:'Импорт из чека'+(time?' · '+time:'')+' · '+items.filter(x=>x.category===category).map(x=>x.name).join(', '),createdAt:now,updatedAt:now}));
+ Object.entries(groups).forEach(([category,amount])=>txs().push({id:uid(),type:'expense',amount:num(amount),date,title:store?'Покупка: '+store:'Покупка по чеку',category,accountId,note:'Импорт из чека'+(time?' · '+time:'')+' · '+items.filter(x=>x.category===category).map(x=>x.name+(x.quantity&&x.quantity!==1?' × '+x.quantity:'')).join(', '),createdAt:now,updatedAt:now}));
  save();closeModal();renderAll();toast('Создано операций: '+Object.keys(groups).length);
 }
 function receiptRetry(){const file=document.getElementById('receiptCameraInput')?.files?.[0]||document.getElementById('receiptGalleryInput')?.files?.[0];if(file)processReceiptImage(file);else alert('Сначала выберите фотографию чека.')}
