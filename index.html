@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.45 — личные финансы</title>
+<title>Траты PRO 1.46 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -456,7 +456,7 @@ function receiptDateFromText(text){
 }
 function parseLentaReceiptLines(lines){
  const items=[],unparsed=[];
- const isService=line=>/(итого|к оплате|безналичными|сумма\s+ндс|сумма\s+покупки|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|спасибо|покупатель|адрес|телефон|штрихкод|артикул)/i.test(line);
+ const isService=line=>/(итого|к оплате|безналичными|^\s*(?:сумма\s+)?ндс\b|сумма\s+покупки|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|спасибо|покупатель|адрес|телефон|штрихкод|артикул)/i.test(line);
  let reviewCount=0;
  const normalize=s=>String(s||'').replace(/[ОоО]/g,'0').replace(/[Зз]/g,'3').replace(/[Б]/g,'6').replace(/[|]/g,'1').replace(/([=])\s*[BВ](?=\d)/g,(_,p)=>p+'8').replace(/,/g,'.').replace(/(\d{1,4})\.\s+(\d{1,2})(?=\s|[*#=])/g,'$1.$2');
  const moneyRe=/\d{1,6}[.,]\d{1,2}/g;
