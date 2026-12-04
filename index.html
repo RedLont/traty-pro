@@ -477,7 +477,7 @@ function parseReceiptText(){
  '<div class="receipt-review-meta">'+field('Время','receiptTime',time,'time')+selectField('Счёт','receiptAccount',db.accounts.map(a=>({value:a.id,label:a.name})),window.receiptDraft.accountId)+'</div>'+
  '<div class="receipt-review-row"><div class="field receipt-item-name"><label>Итог чека, ₽ (если найден)</label><input id="receiptTotal" inputmode="decimal" oninput="receiptUpdateSum()" value="'+(total||'')+'" placeholder="Не определён"></div></div>'+
  '<div id="receiptItems">'+items.map((it,i)=>receiptItemHtml(it,i)).join('')+'</div>'+
- '<div class="receipt-review-actions"><button class="btn" onclick="receiptAddItem()">＋ Добавить позицию</button><button class="btn primary" onclick="saveReceiptDraft()">Сохранить операции</button></div>'+
+ '<div class="receipt-review-actions"><button class="btn" onclick="receiptAddItem()">＋ Добавить позицию</button><button class="btn primary" onclick="saveReceiptDraft()">Сохранить операции</button><button class="btn" onclick="cancelReceiptDraft()">Отмена</button></div>'+
  '<div id="receiptSum" class="receipt-review-total"></div>';
  document.getElementById('receiptStore').value=lenta?'Лента':guessReceiptStore(lines);
  receiptUpdateSum();receiptStatus('Разбор завершён. Перед сохранением обязательно проверьте результат.');
@@ -510,6 +510,7 @@ function receiptRemoveItem(i){
  [...document.querySelectorAll('#receiptItems .receipt-review-row')].forEach((row,n)=>{row.dataset.receiptIndex=n;row.querySelector('.receipt-item-name label').textContent='Позиция '+(n+1);row.querySelector('button').setAttribute('onclick','receiptRemoveItem('+n+')')});
  receiptUpdateSum();
 }
+function cancelReceiptDraft(){window.receiptDraft=null;closeModal();}
 function saveReceiptDraft(){
  const items=receiptCollectItems();if(!items.length)return alert('Добавьте хотя бы одну позицию с суммой.');
  const date=document.getElementById('receiptDate').value;if(!date)return alert('Укажите дату покупки.');
