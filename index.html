@@ -418,7 +418,7 @@ function receiptDateFromText(text){
  return dateISO();
 }
 function parseLentaReceiptLines(lines){
- const items=[],headerRe=/^(.*?)\s+(\d{1,4}[.,]\d{2})\s*(?:[#*xх×]\s*)?(\d{1,3}(?:[.,]\d{1,3})?)\s*$/i;
+ const items=[],headerRe=/^(.*?)\s+(\d{1,4}[.,]\d{2})\s*(?:[#*xх×~|]{0,4}\s*)?(\d{1,3}(?:[.,]\d{1,3})?)\s*$/i;
  const isService=line=>/(итого|к оплате|безналичными|сумма|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|ндс|спасибо|покупатель|адрес|телефон)/i.test(line);
  for(let i=0;i<lines.length;i++){
   const line=String(lines[i]||'').trim();
