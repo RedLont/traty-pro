@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-58-categories-148';
+const CACHE='traty-pro-v1-59-startup-fix-148';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
