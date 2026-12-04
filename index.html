@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.37 — личные финансы</title>
+<title>Траты PRO 1.38 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -87,7 +87,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.37 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.38 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -344,22 +344,30 @@ function receiptCanvasVariants(file){
   const variants=[];
   [0,90,270].forEach(angle=>{
    const rad=angle*Math.PI/180,rotated=angle!==0,w=rotated?bitmap.height:bitmap.width,hh=rotated?bitmap.width:bitmap.height;
-   const scale=Math.min(2.5,3000/Math.max(w,hh),Math.max(1,1800/Math.min(w,hh)));
+   const scale=Math.min(3,3200/Math.max(w,hh),Math.max(1,2200/Math.min(w,hh)));
    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(hh*scale));
    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
    ctx.save();ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(rad);ctx.drawImage(bitmap,-bitmap.width*scale/2,-bitmap.height*scale/2,bitmap.width*scale,bitmap.height*scale);ctx.restore();
    const im=ctx.getImageData(0,0,canvas.width,canvas.height),d=im.data;
-   for(let p=0;p<d.length;p+=4){const gray=.299*d[p]+.587*d[p+1]+.114*d[p+2];const contrast=Math.max(0,Math.min(255,(gray-128)*1.45+128));d[p]=d[p+1]=d[p+2]=contrast<178?0:255;d[p+3]=255}
-   ctx.putImageData(im,0,0);variants.push({canvas,angle});
+   for(let p=0;p<d.length;p+=4){let gray=.299*d[p]+.587*d[p+1]+.114*d[p+2];gray=Math.max(0,Math.min(255,(gray-120)*1.25+145));d[p]=d[p+1]=d[p+2]=gray;d[p+3]=255}
+   ctx.putImageData(im,0,0);
+   variants.push({canvas,angle,mode:'grayscale'});
+   const binary=document.createElement('canvas');binary.width=canvas.width;binary.height=canvas.height;
+   const bx=binary.getContext('2d',{willReadFrequently:true});bx.drawImage(canvas,0,0);
+   const bi=bx.getImageData(0,0,binary.width,binary.height),bd=bi.data;
+   for(let p=0;p<bd.length;p+=4){const gray=bd[p];const threshold=gray<190?0:255;bd[p]=bd[p+1]=bd[p+2]=threshold}
+   bx.putImageData(bi,0,0);variants.push({canvas:binary,angle,mode:'чёрно-белый'});
   });
   bitmap.close();return variants;
  });
 }
 function receiptOCRScore(text,confidence){
  const t=String(text||''),keywords=(t.match(/итого|оплате|ндс|кассовый|смена|руб|лента|товар|количество/gi)||[]).length;
- const money=(t.match(/\d{1,5}[.,]\d{2}/g)||[]).length;
- const lines=t.split(/\r?\n/).filter(x=>/[=*#]\s*\d/.test(x)).length;
- return (Number(confidence)||0)*.35+keywords*12+money*2+lines*5+Math.min(t.length,5000)*.004;
+ const money=(t.match(/\d{1,6}[.,]\d{2}/g)||[]).length;
+ const cyrillic=(t.match(/[А-ЯЁа-яё]/g)||[]).length;
+ const lines=t.split(/\r?\n/).filter(x=>x.length>5).length;
+ const date=/\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/.test(t)?1:0;
+ return (Number(confidence)||0)*.25+keywords*18+money*5+cyrillic*.12+lines*2+date*12+Math.min(t.length,5000)*.002;
 }
 async function processReceiptImage(file){
  if(!file)return;
@@ -379,14 +387,14 @@ async function processReceiptImage(file){
   try{
    let best=null;
    for(let n=0;n<variants.length;n++){
-    receiptStatus('Проверяем ориентацию чека '+(n+1)+' из '+variants.length+'…');
+    receiptStatus('Проверяем вариант обработки '+(n+1)+' из '+variants.length+'…');
     const result=await worker.recognize(variants[n].canvas);
     const textValue=(result.data.text||'').trim(),confidence=result.data.confidence||0,score=receiptOCRScore(textValue,confidence);
-    if(!best||score>best.score)best={text:textValue,score,confidence,angle:variants[n].angle};
+    if(!best||score>best.score)best={text:textValue,score,confidence,angle:variants[n].angle,mode:variants[n].mode};
     receiptProgress(Math.round((n+1)/variants.length*100));
    }
    output.value=best?.text||'';
-   receiptStatus(output.value?'Распознавание завершено. Выбрана ориентация '+(best.angle===0?'без поворота':best.angle+'°')+'. Проверьте текст и нажмите «Разобрать текст».':'Текст не найден. Попробуйте сделать более крупное и ровное фото.');
+   receiptStatus(output.value?'Распознавание завершено. Выбрана ориентация '+(best.angle===0?'без поворота':best.angle+'°')+' ('+best.mode+'). Проверьте текст и нажмите «Разобрать текст».':'Текст не найден. Попробуйте сделать более крупное и ровное фото.');
   }finally{await worker.terminate()}
  }catch(e){receiptStatus('Не удалось распознать чек: '+e.message);alert('Ошибка распознавания: '+e.message)}
 }
