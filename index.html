@@ -392,12 +392,11 @@ function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
  if(!raw.trim())return alert('Сначала распознайте чек или вставьте его текст.');
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),date=receiptDateFromText(raw),lenta=/ООО\s*[«"]?ЛЕНТА|КАРТА\s*ЛЕНТА|ЛЕНТА/i.test(raw);
- const totalRe=/(?:итого|к оплате|всего|итог|total|сумма\s+покупки)[^\d]{0,18}(\d[\d\s]*[,.]\d{2}|\d{1,6})/i;
- let total=0;for(const line of lines){const m=line.match(totalRe);if(m){total=receiptMoney(m[1]);if(total)break}}
+ let total=0;const totalMatch=raw.match(/(?:ИТОГО\s*К\s*ОПЛАТЕ|ИТОГО|К\s*ОПЛАТЕ)[\s\S]{0,100}?(?:=\s*)?(\d{1,3}(?:[\s\u00a0]\d{3})*[.,]\d{2})/i);if(totalMatch)total=receiptMoney(totalMatch[1]);if(!total){for(const line of lines){const m=line.match(/(?:итого|к оплате|всего|итог|total|сумма\s+покупки)[^\d]{0,30}(\d[\d\s]*[,.]\d{2})/i);if(m&&(total=receiptMoney(m[1])))break}}
  const timeMatch=raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
  const skip=/(итого|к оплате|всего|сдача|наличн|безнал|карта|банковск|терминал|кассир|кассовый|чек\s*№|фн\b|фд\b|фп\b|инн\b|ндс|скидка|сумма\s+ндс|возврат|оплачено|total|subtotal|thank|спасибо|покупатель|адрес|тел\.|телефон|смена|приход|продажа|документ)/i;
- const priceRe=/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:р\.?|руб\.?|₽)?\s*$/i,items=[];
- for(const line of lines){
+ const priceRe=/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:р\.?|руб\.?|₽)?\s*$/i;let items=lenta?parseLentaReceiptLines(lines):[];
+ if(!items.length) for(const line of lines){
   if(skip.test(line)||/\b20\d{2}[./-]\d{1,2}[./-]\d{1,2}\b/.test(line)||/\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/.test(line))continue;
   const m=line.match(priceRe);if(!m)continue;
   const amount=receiptMoney(m[1]);if(!amount)continue;
