@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-69-budget-cards';
+const CACHE='traty-pro-v1-70-budget-visibility-controls';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
