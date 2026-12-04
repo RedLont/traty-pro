@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.49 — личные финансы</title>
+<title>Траты PRO 1.50 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -87,7 +87,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.49 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.50 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -465,7 +465,39 @@ async function processReceiptImage(file){
  }catch(e){j.state='error';receiptStatus('Не удалось распознать чек: '+e.message);if(document.getElementById('receiptStatus'))alert('Ошибка распознавания: '+e.message)}
 }
 function receiptMoney(v){let x=Number(String(v||'').replace(/\s/g,'').replace(',','.'));return Number.isFinite(x)&&x>0?num(x):0}
+function receiptNormalizeProductName(name){
+ return String(name||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').replace(/\s+/g,' ').trim();
+}
+function receiptLearnCategory(name,category){
+ const key=receiptNormalizeProductName(name);
+ if(!key||!category)return;
+ db.receiptLearning=Array.isArray(db.receiptLearning)?db.receiptLearning:[];
+ const found=db.receiptLearning.find(x=>x.key===key);
+ if(found){found.category=category;found.name=String(name).trim();found.updatedAt=new Date().toISOString();found.confirmations=(Number(found.confirmations)||1)+1}
+ else db.receiptLearning.push({key,name:String(name).trim(),category,updatedAt:new Date().toISOString(),confirmations:1});
+ if(db.receiptLearning.length>1500)db.receiptLearning.sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).length=1500;
+}
+function receiptLearnedCategory(name){
+ const key=receiptNormalizeProductName(name),available=db.categories.expense||CATS_EXP;
+ const records=(Array.isArray(db.receiptLearning)?db.receiptLearning:[]).filter(x=>x&&x.key&&available.includes(x.category));
+ if(!key)return '';
+ const exact=records.filter(x=>x.key===key);
+ if(exact.length){const latest=exact.sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''))[0];return latest.category}
+ const tokens=key.split(' ').filter(t=>t.length>2),matches=[];
+ if(tokens.length<2)return '';
+ for(const x of records){
+  const other=x.key.split(' ').filter(t=>t.length>2);
+  if(other.length<2)continue;
+  const common=tokens.filter(t=>other.includes(t)).length;
+  const score=common/Math.max(tokens.length,other.length);
+  if(score>=0.72)matches.push({category:x.category,score,updatedAt:x.updatedAt||''});
+ }
+ matches.sort((a,b)=>b.score-a.score||b.updatedAt.localeCompare(a.updatedAt));
+ if(!matches.length||matches.length>1&&matches[0].score===matches[1].score&&matches[0].category!==matches[1].category)return '';
+ return matches[0].category;
+}
 function receiptGuessCategory(name){
+  const learned=receiptLearnedCategory(name);if(learned)return learned;
  const n=String(name||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[0-9]/g,' ').replace(/[^a-zа-я\s-]/gi,' ').replace(/\s+/g,' ').trim();
  const rules=[
   ['Продукты',/молок|кефир|ряженк|сливк|йогурт|творог|сметан|сыр|масл(?!оочист)|минтай|рыб|сельд|лосос|форел|икр|свин|говядин|куриц|индейк|мяс|колбас|сосиск|яйц|хлеб|лаваш|бул|блинчик|хлебц|круп|греч|рис|макарон|лапш|мук|сахар|шоколад|маркмелад|конфет|печень|орех|картоф|морков|лук |огурц|томат|помидор|перец|салат|айсберг|яблок|банан|помел|фрукт|овощ|вода|сок|чай|кофе|пиво|напит|соус|майонез|горчиц|кетчуп|водоросл|суп /],
@@ -661,6 +693,7 @@ function saveReceiptDraft(){
  const now=new Date().toISOString();
  db.categories.expense=db.categories.expense||[...CATS_EXP];
  items.forEach(item=>{if(!db.categories.expense.includes(item.category))db.categories.expense.push(item.category)});
+  items.forEach(item=>receiptLearnCategory(item.name,item.category));
  Object.entries(groups).forEach(([category,amount])=>txs().push({id:uid(),type:'expense',amount:num(amount),date,title:store?'Покупка: '+store:'Покупка по чеку',category,accountId,note:'Импорт из чека'+(time?' · '+time:'')+' · '+items.filter(x=>x.category===category).map(x=>x.name+(x.quantity&&x.quantity!==1?' × '+x.quantity:'')).join(', '),createdAt:now,updatedAt:now}));
  save();closeModal();renderAll();toast('Создано операций: '+Object.keys(groups).length);
 }
