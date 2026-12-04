@@ -445,7 +445,7 @@ function parseLentaReceiptLines(lines){
  const items=[],unparsed=[];
  const isService=line=>/(итого|к оплате|безналичными|сумма\s+ндс|сумма\s+покупки|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|спасибо|покупатель|адрес|телефон|штрихкод|артикул)/i.test(line);
  let reviewCount=0;
- const normalize=s=>String(s||'').replace(/[ОоО]/g,'0').replace(/[Зз]/g,'3').replace(/[Б]/g,'6').replace(/[|]/g,'1').replace(/,/g,'.').replace(/(\d{1,4})\.\s+(\d{1,2})(?=\s|[*#=])/g,'$1.$2');
+ const normalize=s=>String(s||'').replace(/[ОоО]/g,'0').replace(/[Зз]/g,'3').replace(/[Б]/g,'6').replace(/[|]/g,'1').replace(/([=])\s*[BВ](?=\d)/g,(_,p)=>p+'8').replace(/,/g,'.').replace(/(\d{1,4})\.\s+(\d{1,2})(?=\s|[*#=])/g,'$1.$2');
  const moneyRe=/\d{1,6}[.,]\d{1,2}/g;
  const sepRe=/(?:=|—|–|-|~|:)/g;
  for(let i=0;i<lines.length;i++){
