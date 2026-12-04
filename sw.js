@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-56-receipt-146';
+const CACHE='traty-pro-v1-57-receipt-147';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
