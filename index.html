@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.35 — личные финансы</title>
+<title>Траты PRO 1.36 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -87,7 +87,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.35 · <span id="yearLabel">2027</span></small></div></div>
+ <div class="brand"><div class="logo">₽</div><div><h1>Траты PRO</h1><small>Личные финансы · версия 1.36 · <span id="yearLabel">2027</span></small></div></div>
  <div class="top-actions"><select id="yearSelect" class="yearpick" aria-label="Год"></select><button class="iconbtn" id="themeBtn" title="Сменить тему">☼</button></div>
 </header>
 <nav class="nav" id="nav"></nav>
@@ -371,9 +371,22 @@ function receiptGuessCategory(name){
 function receiptDateFromText(text){
  let m=String(text).match(/\b(20\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/);
  if(m){let y=+m[1],mo=+m[2],d=+m[3];if(mo>=1&&mo<=12&&d>=1&&d<=31)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
- m=String(text).match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b/);
- if(m){let d=+m[1],mo=+m[2],y=+m[3];if(mo>=1&&mo<=12&&d>=1&&d<=31)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+ m=String(text).match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}|\d{2})\b/);
+ if(m){let d=+m[1],mo=+m[2],y=+m[3];if(y<100)y+=2000;if(mo>=1&&mo<=12&&d>=1&&d<=31)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
  return dateISO();
+}
+function parseLentaReceiptLines(lines){
+ const items=[];
+ for(const line of lines){
+  if(/итого|к оплате|безналичными|сумма|ндс|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента/i.test(line))continue;
+  const am=line.match(/=\s*(\d{1,6}[.,]\d{2})/);if(!am)continue;
+  const left=line.slice(0,am.index).trim();
+  const um=left.match(/(\d{1,4}[.,]\d{2})\s*[#*xх×]?\s*(\d{1,4}(?:[.,]\d{1,3})?)\s*$/i);if(!um)continue;
+  const name=left.slice(0,um.index).trim(),amount=receiptMoney(am[1]),unitPrice=receiptMoney(um[1]),quantity=Number(um[2].replace(',','.'));
+  if(name.length<2||!amount||!unitPrice||!Number.isFinite(quantity)||quantity<=0)continue;
+  items.push({name:name.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(name)});
+ }
+ return items;
 }
 function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
