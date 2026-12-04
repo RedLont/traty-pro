@@ -492,6 +492,17 @@ function parseLentaReceiptLines(lines){
  items.reviewCount=reviewCount;
  return items;
 }
+function receiptRepairLentaTotal(total,items){
+ const sum=num((items||[]).reduce((a,x)=>a+receiptMoney(x.amount),0));
+ if(!total||!sum||total>=sum)return {total,restored:false};
+ const cents=Math.round(total*100),whole=Math.floor(cents/100),fraction=cents%100,candidates=[];
+ for(let digit=1;digit<=9;digit++){
+  const candidate=receiptMoney(String(digit)+String(whole)+'.'+String(fraction).padStart(2,'0'));
+  const gap=candidate-sum;
+  if(gap>=-0.01&&gap<=Math.max(150,sum*0.02))candidates.push(candidate);
+ }
+ return candidates.length===1?{total:candidates[0],restored:true}:{total,restored:false};
+}
 function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
  if(!raw.trim())return alert('Сначала распознайте чек или вставьте его текст.');
@@ -508,11 +519,12 @@ function parseReceiptText(){
   if(name.length<2||/^\d+$/.test(name)||/^(?:цена|кол-во|количество|шт|вес)$/i.test(name))continue;
   items.push({name:name.slice(0,100),amount,quantity:1,category:receiptGuessCategory(name)});
  }
+ const totalRepair=lenta?receiptRepairLentaTotal(total,items):{total,restored:false};total=totalRepair.total;
  if(!items.length){receiptStatus('Не удалось уверенно выделить товарные строки. Проверьте OCR-текст.');return alert('Не удалось автоматически выделить товары. Проверьте распознанный текст.')}
  const time=timeMatch?timeMatch[0]:'';
  window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||'',lenta};
  const review=document.getElementById('receiptReview');
- review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Формат «Лента»: найдено строк с ценой, количеством и суммой; требуют проверки: '+(items.reviewCount||0)+', неполных строк: '+(items.rejected||0)+'. ':'')+'Проверьте названия, суммы и категории. '+(lenta?'Сохранение будет доступно только после совпадения суммы позиций с итогом чека. ':'')+'Категории будут объединены в отдельные операции.</div>'+
+ review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Формат «Лента»: найдено строк с ценой, количеством и суммой; требуют проверки: '+(items.reviewCount||0)+', неполных строк: '+(items.rejected||0)+'. ':'')+(totalRepair.restored?' Первая цифра итога восстановлена предположительно по сумме позиций — обязательно проверьте её по бумажному чеку. ':'')+'Проверьте названия, суммы и категории. '+(lenta?'Сохранение будет доступно только после совпадения суммы позиций с итогом чека. ':'')+'Категории будут объединены в отдельные операции.</div>'+
  '<div class="receipt-review-meta">'+field('Магазин','receiptStore','')+field('Дата покупки','receiptDate',date,'date')+'</div>'+
  '<div class="receipt-review-meta">'+field('Время','receiptTime',time,'time')+selectField('Счёт','receiptAccount',db.accounts.map(a=>({value:a.id,label:a.name})),window.receiptDraft.accountId)+'</div>'+
  '<div class="receipt-review-row"><div class="field receipt-item-name"><label>Итог чека, ₽ (если найден)</label><input id="receiptTotal" inputmode="decimal" oninput="receiptUpdateSum()" value="'+(total||'')+'" placeholder="Не определён"></div></div>'+
