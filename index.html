@@ -419,7 +419,8 @@ function receiptDateFromText(text){
 }
 function parseLentaReceiptLines(lines){
  const items=[],headerRe=/^(.*?)\s+(\d{1,4}[.,]\d{2})\s*(?:[#*xх×~|]{0,4}\s*)?(\d{1,3}(?:[.,]\d{1,3})?)\s*$/i;
- const isService=line=>/(итого|к оплате|безналичными|сумма|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|ндс|спасибо|покупатель|адрес|телефон)/i.test(line);
+ const isService=line=>/(итого|к оплате|безналичными|сумма|скидка|кассовый|документ|смена|касса|кассир|инн|карта лента|налог|ндс|спасибо|покупатель|адрес|телефон|штрихкод|артикул)/i.test(line);
+ let rejected=0;
  for(let i=0;i<lines.length;i++){
   const line=String(lines[i]||'').trim();
   if(!line||isService(line))continue;
@@ -427,9 +428,9 @@ function parseLentaReceiptLines(lines){
   if(amountMatch)header=line.slice(0,amountMatch.index).trim();
   const match=header.match(headerRe);
   if(!match)continue;
-  const name=match[1].replace(/^\s*\d+[.)]?\s*/,'').trim();
+  const name=match[1].replace(/^\s*\d+[.)]?\s*/,'').replace(/[|;:]+$/,'').trim();
   const unitPrice=receiptMoney(match[2]),quantity=Number(match[3].replace(',','.'));
-  if(name.length<2||!unitPrice||!Number.isFinite(quantity)||quantity<=0||quantity>100)continue;
+  if(name.length<3||!/[а-яёa-z]/i.test(name)||!unitPrice||!Number.isFinite(quantity)||quantity<=0||quantity>100){rejected++;continue}
   if(!amountMatch){
    for(let j=i+1;j<Math.min(lines.length,i+3);j++){
     const next=String(lines[j]||'').trim();
@@ -443,8 +444,12 @@ function parseLentaReceiptLines(lines){
   if(!amountMatch)continue;
   const amount=receiptMoney(amountMatch[1]);
   if(!amount)continue;
+  const expected=unitPrice*quantity,ratio=amount/expected;
+  if(!Number.isFinite(ratio)||ratio<0.5||ratio>1.5){rejected++;continue}
+  if(items.some(x=>x.name.toLowerCase()===name.toLowerCase()&&Math.abs(x.amount-amount)<0.01))continue;
   items.push({name:name.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(name)});
  }
+ items.rejected=rejected;
  return items;
 }
 function parseReceiptText(){
@@ -465,9 +470,9 @@ function parseReceiptText(){
  }
  if(!items.length){receiptStatus('Не удалось уверенно выделить товарные строки. Проверьте OCR-текст.');return alert('Не удалось автоматически выделить товары. Проверьте распознанный текст.')}
  const time=timeMatch?timeMatch[0]:'';
- window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||''};
+ window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||'',lenta};
  const review=document.getElementById('receiptReview');
- review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Обнаружен формат «Лента»: цена, количество и сумма строки. ':'')+'Проверьте названия, суммы и категории. Категории будут объединены в отдельные операции.</div>'+
+ review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Формат «Лента»: проверены цена, количество и сумма строки; исключено подозрительных совпадений: '+(items.rejected||0)+'. ':'')+'Проверьте названия, суммы и категории. '+(lenta?'Сохранение будет доступно только после совпадения суммы позиций с итогом чека. ':'')+'Категории будут объединены в отдельные операции.</div>'+
  '<div class="receipt-review-meta">'+field('Магазин','receiptStore','')+field('Дата покупки','receiptDate',date,'date')+'</div>'+
  '<div class="receipt-review-meta">'+field('Время','receiptTime',time,'time')+selectField('Счёт','receiptAccount',db.accounts.map(a=>({value:a.id,label:a.name})),window.receiptDraft.accountId)+'</div>'+
  '<div class="receipt-review-row"><div class="field receipt-item-name"><label>Итог чека, ₽ (если найден)</label><input id="receiptTotal" inputmode="decimal" oninput="receiptUpdateSum()" value="'+(total||'')+'" placeholder="Не определён"></div></div>'+
@@ -510,6 +515,7 @@ function saveReceiptDraft(){
  const date=document.getElementById('receiptDate').value;if(!date)return alert('Укажите дату покупки.');
  const accountId=document.getElementById('receiptAccount').value;if(!accountId)return alert('Выберите счёт.');
  const total=receiptMoney(document.getElementById('receiptTotal').value),sumItems=num(items.reduce((a,x)=>a+x.amount,0));
+ if(window.receiptDraft?.lenta&&total&&Math.abs(total-sumItems)>0.01)return alert('Нельзя сохранить чек «Ленты»: сумма позиций ('+money(sumItems)+') не совпадает с итогом чека ('+money(total)+'). Исправьте или удалите ошибочные позиции до совпадения сумм.');
  if(total&&Math.abs(total-sumItems)>0.01&&!confirm('Сумма позиций ('+money(sumItems)+') не совпадает с итогом чека ('+money(total)+'). Сохранить после проверки?'))return;
  const store=document.getElementById('receiptStore').value.trim(),time=document.getElementById('receiptTime').value,groups={};
  items.forEach(item=>{groups[item.category]=(groups[item.category]||0)+item.amount});
