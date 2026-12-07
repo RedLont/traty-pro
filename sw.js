@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v2-81-pyaterochka-sukhari-ocr';
+const CACHE='traty-pro-v2-82-winelab-service-filter';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
