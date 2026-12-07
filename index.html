@@ -652,39 +652,50 @@ function parsePyaterochkaReceiptLines(lines){
  const items=[];
  const taxRe=/(?:н[дd]с|нс|hac|hас|нас)\s*(10|22)\s*%?/i;
  const moneyRe=/\d{1,6}[.,]\d{2}/g;
- const isService=line=>/(итого|к\s*оплате|всего|наличн|безнал|оплат|сумма|карта|клуб|балл|наклейк|кассов|чек|цена\s+до|скидка|кол-?во|сбербанк|терминал|комисси|инн|адрес|касса|автомат|ндс\s*10.*ндс\s*22)/i.test(line);
+ const isService=line=>/(итого|к\s*оплате|всего|наличн|безнал|оплат|сумма|карта|клуб|балл|наклейк|кассов|чек|цена\s+до|скидка|кол-?во|сбербанк|терминал|комисси|инн|адрес|касса|автомат|сумма\s+ндс)/i.test(line);
  const cleanName=line=>String(line||'')
   .replace(/^\s*[^а-яёa-z0-9]+/i,'')
-  .replace(/[|©®©]+/g,' ')
+  .replace(/[|©®]+/g,' ')
+  .replace(/\b(?:он|оно|оо|о|со|к|зо)\b\s*$/i,'')
   .replace(/\s+/g,' ')
   .replace(/\s*[|:;]+\s*$/,'')
   .trim();
+ const nameScore=name=>{
+  const letters=(name.match(/[а-яёa-z]/gi)||[]).length;
+  const words=name.split(/\s+/).filter(Boolean);
+  return letters+Math.min(words.length,8)*2-(/^\d/.test(name)?8:0);
+ };
  for(let i=0;i<rows.length;i++){
-  const line=rows[i];
-  const tax=line.match(taxRe);
+  const line=rows[i],tax=line.match(taxRe);
   if(!tax||isService(line))continue;
   const taxAt=line.search(taxRe);
   const inlineName=cleanName(line.slice(0,taxAt));
   const tail=line.slice(taxAt+tax[0].length);
-  let values=[...tail.matchAll(moneyRe)].map(m=>receiptMoney(m[0])).filter(v=>v>0);
-  // A product row must contain both a unit price and a line total. VAT summary
-  // rows and payment details are excluded before any amount is considered.
+  const matches=[...tail.matchAll(moneyRe)];
+  const values=matches.map(m=>receiptMoney(m[0])).filter(v=>v>0);
   if(values.length<2)continue;
   let name=inlineName;
   if(name.length<3||!/[а-яёa-z]/i.test(name)){
-   // On Pyaterochka receipts the product description is normally the line
-   // immediately above its VAT/price row. Never search backwards across a
-   // previous VAT row or a receipt/service heading.
-   const previous=rows[i-1]||'';
-   if(!previous||taxRe.test(previous)||isService(previous))continue;
-   name=cleanName(previous);
+   // OCR can split the final characters of a product description onto a
+   // separate line. Search a short window, but never cross another VAT row.
+   const candidates=[];
+   for(let back=1;back<=3&&i-back>=0;back++){
+    const candidate=rows[i-back];
+    if(taxRe.test(candidate)||isService(candidate))break;
+    const cleaned=cleanName(candidate);
+    if(cleaned.length>=3&&/[а-яёa-z]{3}/i.test(cleaned))candidates.push(cleaned);
+   }
+   if(candidates.length)name=candidates.sort((x,y)=>nameScore(y)-nameScore(x))[0];
   }
-  if(name.length<3||!/[а-яёa-z]/i.test(name)||isService(name))continue;
+  name=cleanName(name);
+  if(name.length<3||!/[а-яёa-z]{3}/i.test(name)||isService(name))continue;
   const unitPrice=values.length>=3?values[values.length-2]:values[0];
   const amount=values[values.length-1];
   if(!unitPrice||!amount)continue;
   let quantity=1;
-  const qty=line.match(/(\d+(?:[.,]\d+)?)\s*(?:шт|ш|wt|ur)/i);
+  // Accept explicit units only when the token is a unit marker, not OCR "ur"
+  // immediately following a decimal price such as 66.99.
+  const qty=line.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:шт\.?|шту?к\.?)(?=\s|$)/i);
   if(qty)quantity=Number(qty[1].replace(',','.'));
   else{
    const inferred=amount/unitPrice;
