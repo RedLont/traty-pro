@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v2-79-pyaterochka-name-cleanup';
+const CACHE='traty-pro-v2-80-receipt-name-trim';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
