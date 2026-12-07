@@ -659,6 +659,8 @@ function parsePyaterochkaReceiptLines(lines){
   // Strip known OCR fragments without changing product amounts or quantities.
   .replace(/^\s*в\s+ствев\.\s*/i,'')
   .replace(/^\s*т\s+рест\.\s*/i,'')
+  // Repair a recurring Pyaterochka OCR confusion: "Счхари/Сцхари" -> "Сухари".
+  .replace(/(^|[^а-яё])с[чц]хари(?=$|[^а-яё])/gi,'$1сухари')
   .replace(/[|©®]+/g,' ')
   // Cyrillic letters are not covered by JavaScript's legacy \\b word boundary.
   .replace(/\s+(?:он|оно|оо|о|со|к|зо)\s*$/i,'')
