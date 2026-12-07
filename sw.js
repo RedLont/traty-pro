@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-72-pyaterochka-ocr-labels';
+const CACHE='traty-pro-v1-73-pyaterochka-flat-ocr';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
