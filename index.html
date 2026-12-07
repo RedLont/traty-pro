@@ -667,9 +667,10 @@ function parsePyaterochkaReceiptLines(lines){
  };
  for(let i=0;i<rows.length;i++){
   const line=rows[i],tax=line.match(taxRe);
-  if(!tax||isService(line))continue;
+  if(!tax)continue;
   const taxAt=line.search(taxRe);
   const inlineName=cleanName(line.slice(0,taxAt));
+  if(isService(inlineName))continue;
   const tail=line.slice(taxAt+tax[0].length);
   const matches=[...tail.matchAll(moneyRe)];
   const values=matches.map(m=>receiptMoney(m[0])).filter(v=>v>0);
