@@ -648,35 +648,58 @@ function receiptReconcileLentaItems(total,items){
  return {recovered:true,items:corrected};
 }
 function parsePyaterochkaReceiptLines(lines){
- const raw=Array.isArray(lines)?lines.join(' '):String(lines||'');
- const text=raw.replace(/\s+/g,' ').trim();
+ const rows=Array.isArray(lines)?lines.map(x=>String(x||'').trim()).filter(Boolean):String(lines||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
  const items=[];
- const taxRe=/(?:н[дd]с|нс|hac|hас|нас)\s*(?:10|22)%?/ig;
- const moneyRe=/\d{1,6}[.,]\d{2}/g;
- const marks=[...text.matchAll(taxRe)];
- for(let i=0;i<marks.length;i++){
-  const mark=marks[i],prevEnd=i?marks[i-1].index+marks[i-1][0].length:0;
-  let prefix=text.slice(prevEnd,mark.index);
-  const priorMoney=[...prefix.matchAll(moneyRe)];
-  if(priorMoney.length)prefix=prefix.slice(priorMoney[priorMoney.length-1].index+priorMoney[priorMoney.length-1][0].length);
-  let name=prefix.replace(/^[^а-яёa-z0-9]+/i,'').replace(/(?:цена|скидка|кол-?во|итого).*$/i,'').trim();
-  name=name.replace(/\b(?:кар|карта)\.?\s*/i,'').replace(/\s+/g,' ');
-  const end=i+1<marks.length?marks[i+1].index:text.length;
-  const tail=text.slice(mark.index+mark[0].length,end);
-  const vals=[...tail.matchAll(moneyRe)].map(m=>receiptMoney(m[0])).filter(v=>v>0);
-  if(name.length<3||!/[а-яёa-z]/i.test(name)||vals.length<2)continue;
-  const unitPrice=vals.length>=3?vals[vals.length-3]:vals[0];
-  const amount=vals[vals.length-1];
+ const taxRe=/(?:н[дd]с|нс|hac|hас|нас)\\s*(10|22)\\s*%?/i;
+ const moneyRe=/\\d{1,6}[.,]\\d{2}/g;
+ const isService=line=>/(итого|к\\s*оплате|всего|наличн|безнал|оплат|сумма|карта|клуб|балл|наклейк|кассов|чек|цена\\s+до|скидка|кол-?во|сбербанк|терминал|комисси|инн|адрес|касса|автомат|ндс\\s*10.*ндс\\s*22)/i.test(line);
+ const cleanName=line=>String(line||'')
+  .replace(/^\\s*[^а-яёa-z0-9]+/i,'')
+  .replace(/[|©®©]+/g,' ')
+  .replace(/\\s+/g,' ')
+  .replace(/\\s*[|:;]+\\s*$/,'')
+  .trim();
+ for(let i=0;i<rows.length;i++){
+  const line=rows[i];
+  const tax=line.match(taxRe);
+  if(!tax||isService(line))continue;
+  const taxAt=line.search(taxRe);
+  const inlineName=cleanName(line.slice(0,taxAt));
+  const tail=line.slice(taxAt+tax[0].length);
+  let values=[...tail.matchAll(moneyRe)].map(m=>receiptMoney(m[0])).filter(v=>v>0);
+  // A product row must contain both a unit price and a line total. VAT summary
+  // rows and payment details are excluded before any amount is considered.
+  if(values.length<2)continue;
+  let name=inlineName;
+  if(name.length<3||!/[а-яёa-z]/i.test(name)){
+   // On Pyaterochka receipts the product description is normally the line
+   // immediately above its VAT/price row. Never search backwards across a
+   // previous VAT row or a receipt/service heading.
+   const previous=rows[i-1]||'';
+   if(!previous||taxRe.test(previous)||isService(previous))continue;
+   name=cleanName(previous);
+  }
+  if(name.length<3||!/[а-яёa-z]/i.test(name)||isService(name))continue;
+  const unitPrice=values.length>=3?values[values.length-2]:values[0];
+  const amount=values[values.length-1];
   if(!unitPrice||!amount)continue;
   let quantity=1;
-  const qty=tail.match(/(\d+(?:[.,]\d+)?)\s*(?:шт|ш|wt)\b/i);
+  const qty=line.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:шт|ш|wt|ur)\\b/i);
   if(qty)quantity=Number(qty[1].replace(',','.'));
-  else {const inferred=amount/unitPrice;if(Math.abs(inferred-Math.round(inferred))<0.03&&inferred>=1&&inferred<=100)quantity=Math.round(inferred)}
+  else{
+   const inferred=amount/unitPrice;
+   if(Number.isFinite(inferred)&&inferred>=1&&inferred<=100&&Math.abs(inferred-Math.round(inferred))<0.03)quantity=Math.round(inferred);
+  }
   if(!Number.isFinite(quantity)||quantity<=0||quantity>100)quantity=1;
   const needsReview=Math.abs(amount-unitPrice*quantity)>0.03;
-  items.push({name:name.slice(-100),amount,unitPrice,quantity,category:receiptGuessCategory(name),sourceLine:name+' | '+mark[0]+' '+tail.slice(0,100),needsReview});
+  items.push({name:name.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(name),sourceLine:previousLineForReceipt(rows,i,line),needsReview});
  }
  return items;
+}
+function previousLineForReceipt(rows,index,line){
+ const taxAt=String(line||'').search(/(?:н[дd]с|нс|hac|hас|нас)\\s*(?:10|22)\\s*%?/i);
+ const inline=String(line||'').slice(0,Math.max(0,taxAt)).trim();
+ return inline||String(rows[index-1]||line||'').trim();
 }
 function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
