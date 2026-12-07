@@ -528,7 +528,7 @@ function receiptGuessCategory(name){
   const learned=receiptLearnedCategory(name);if(learned)return learned;
  const n=String(name||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[0-9]/g,' ').replace(/[^a-zа-я\s-]/gi,' ').replace(/\s+/g,' ').trim();
  const rules=[
-  ['Продукты',/молок|кефир|ряженк|сливк|йогурт|творог|сметан|сыр|масл(?!оочист)|минтай|рыб|сельд|лосос|форел|икр|свин|говядин|куриц|индейк|мяс|колбас|сосиск|яйц|хлеб|лаваш|бул|блинчик|хлебц|круп|греч|рис|макарон|лапш|мук|сахар|шоколад|маркмелад|конфет|печень|орех|картоф|морков|лук |огурц|томат|помидор|перец|салат|айсберг|яблок|банан|помел|фрукт|овощ|вода|сок|чай|кофе|пиво|напит|соус|майонез|горчиц|кетчуп|водоросл|суп /],
+  ['Продукты',/молок|кефир|ряженк|сливк|йогурт|творог|сметан|сыр|масл(?!оочист)|минтай|рыб|сельд|лосос|форел|икр|свин|говядин|куриц|индейк|мяс|колбас|сосиск|яйц|хлеб|лаваш|бул|блинчик|хлебц|сухар|чипс|круп|греч|рис|макарон|лапш|мук|сахар|шоколад|маркмелад|конфет|печень|орех|картоф|морков|лук |огурц|томат|помидор|перец|салат|айсберг|яблок|банан|помел|фрукт|овощ|вода|сок|чай|кофе|пиво|напит|соус|майонез|горчиц|кетчуп|водоросл|суп /],
   ['Бытовая химия',/порош|моющ|чистящ|средств для убор|губк|стирк|кондиционер для белья|отбелив|средство для посуд|таблетк для посуд|освежител|дезинфицир/],
   ['Личная гигиена',/шампун|мыл[оа]|зубн|щетк|дезодорант|бритв|гигиен|проклад|тампон|космет|парфюм|гель для душ|крем для лиц|лосьон|ватн|ушн палоч|салфетк влажн/],
   ['Товары для дома',/туалетн бума|бумаг туалет|полотенц бумаж|салфетк(?!и.*влаж)|пакет мусор|пакет фасов|фольг|пергамент|лампоч|батарейк|посуда|контейнер|хозтовар/],
@@ -647,6 +647,36 @@ function receiptReconcileLentaItems(total,items){
  solutions[0].forEach(o=>{corrected[o.index].amount=o.cents/100;corrected[o.index].quantity=o.quantity;corrected[o.index].needsReview=false});
  return {recovered:true,items:corrected};
 }
+function parsePyaterochkaReceiptLines(lines){
+ const items=[];
+ const service=/итог|к оплате|безналич|наличн|сумма|комисси|одобрено|оплата|сбербанк|сбер|терминал|касса|кассовый|чек|инн|адрес|телефон|автомат|фн\b|фд\b|фп\b|ккт|карта|клуб|баллы|наклейк|начислено|баланс|подпись|ндс\s*\d{1,2}%?/i;
+ const tax=/^\s*(?:в?\.?\s*)?ндс\s*\d{1,2}%?/i;
+ const moneyRe=/\d{1,6}[.,]\d{2}/g;
+ for(let i=0;i<lines.length;i++){
+  const taxLine=String(lines[i]||'').trim();
+  if(!tax.test(taxLine))continue;
+  const matches=[...taxLine.matchAll(moneyRe)];
+  if(matches.length<2)continue;
+  let nameLine='';
+  for(let j=i-1;j>=Math.max(0,i-2);j--){
+   const candidate=String(lines[j]||'').trim();
+   if(candidate&&!service.test(candidate)&&/[а-яёa-z]/i.test(candidate)&&!moneyRe.test(candidate)){
+    nameLine=candidate;break;
+   }
+  }
+  moneyRe.lastIndex=0;
+  if(!nameLine)continue;
+  const amount=receiptMoney(matches[matches.length-1][0]);
+  const unitPrice=receiptMoney(matches.length>=3?matches[matches.length-3][0]:matches[0][0]);
+  const qtyMatch=taxLine.match(/(\d+(?:[.,]\d+)?)\s*(?:шт|ш|шт\.?|wt)\b/i);
+  let quantity=qtyMatch?Number(qtyMatch[1].replace(',','.')):1;
+  if(!Number.isFinite(quantity)||quantity<=0||quantity>100)quantity=1;
+  if(amount<=0||unitPrice<=0)continue;
+  const cleanName=nameLine.replace(/^\s*[-–—•]+\s*/,'').trim();
+  items.push({name:cleanName.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(cleanName),sourceLine:nameLine+' | '+taxLine});
+ }
+ return items;
+}
 function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
  if(!raw.trim())return alert('Сначала распознайте чек или вставьте его текст.');
@@ -668,16 +698,16 @@ function parseReceiptText(){
  if(itemRepair.recovered)items=itemRepair.items;
  if(!items.length){receiptStatus('Не удалось уверенно выделить товарные строки. Проверьте OCR-текст.');return alert('Не удалось автоматически выделить товары. Проверьте распознанный текст.')}
  const time=timeMatch?timeMatch[0]:'';
- window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||'',lenta};
+ window.receiptDraft={items,date,total,store:'',time,accountId:db.accounts[0]?.id||'',lenta,pyaterochka};
  const review=document.getElementById('receiptReview');
- review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Формат «Лента»: найдено строк с ценой, количеством и суммой; требуют проверки: '+(items.reviewCount||0)+', неполных строк: '+(items.rejected||0)+'. ':'')+(totalRepair.restored?' Первая цифра итога восстановлена по сумме позиций. ':'')+(itemRepair.recovered?' Исправлены две суммы с очевидными OCR-ошибками; итог сошёлся. ':'')+'Проверьте названия, суммы и категории. '+(lenta?'Сохранение будет доступно только после совпадения суммы позиций с итогом чека. ':'')+'Категории будут объединены в отдельные операции.</div>'+
+ review.innerHTML='<div class="notice">Найдено позиций: '+items.length+'. '+(lenta?'Формат «Лента»: найдено строк с ценой, количеством и суммой; требуют проверки: '+(items.reviewCount||0)+', неполных строк: '+(items.rejected||0)+'. ':(pyaterochka?'Формат «Пятёрочка»: товарные названия сопоставлены со следующими строками НДС, банковские и бонусные блоки исключены. ':''))+(totalRepair.restored?' Первая цифра итога восстановлена по сумме позиций. ':'')+(itemRepair.recovered?' Исправлены две суммы с очевидными OCR-ошибками; итог сошёлся. ':'')+'Проверьте названия, суммы и категории. '+(lenta?'Сохранение будет доступно только после совпадения суммы позиций с итогом чека. ':'')+'Категории будут объединены в отдельные операции.</div>'+
  '<div class="receipt-review-meta">'+field('Магазин','receiptStore','')+field('Дата покупки','receiptDate',date,'date')+'</div>'+
  '<div class="receipt-review-meta">'+field('Время','receiptTime',time,'time')+selectField('Счёт','receiptAccount',db.accounts.map(a=>({value:a.id,label:a.name})),window.receiptDraft.accountId)+'</div>'+
  '<div class="receipt-review-row"><div class="field receipt-item-name"><label>Итог чека, ₽ (если найден)</label><input id="receiptTotal" inputmode="decimal" oninput="receiptUpdateSum()" value="'+(total||'')+'" placeholder="Не определён"></div></div>'+
  (lenta&&items.unparsed&&items.unparsed.length?'<details class="notice"><summary>Строки, которые не удалось разобрать ('+items.unparsed.length+')</summary><pre style="white-space:pre-wrap;max-height:180px;overflow:auto">'+items.unparsed.map(x=>esc(x)).join('\n')+'</pre></details>':'')+ '<div id="receiptItems">'+items.map((it,i)=>receiptItemHtml(it,i)).join('')+'</div>'+
  '<div class="receipt-review-actions"><button class="btn" onclick="receiptAddItem()">＋ Добавить позицию</button><button class="btn primary" onclick="saveReceiptDraft()">Сохранить операции</button></div>'+
  '<div id="receiptSum" class="receipt-review-total"></div>'+ '<div class="form-actions" style="justify-content:flex-start"><button class="btn danger" onclick="cancelReceiptDraft()">Отмена · выйти без сохранения</button></div>';
- document.getElementById('receiptStore').value=lenta?'Лента':guessReceiptStore(lines);
+ document.getElementById('receiptStore').value=lenta?'Лента':(pyaterochka?'Пятёрочка':guessReceiptStore(lines));
  receiptUpdateSum();receiptStatus('Разбор завершён. Перед сохранением обязательно проверьте результат.');
 }
 function guessReceiptStore(lines){
