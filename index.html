@@ -660,7 +660,9 @@ function parsePyaterochkaReceiptLines(lines){
   .replace(/^\s*в\s+ствев\.\s*/i,'')
   .replace(/^\s*т\s+рест\.\s*/i,'')
   .replace(/[|©®]+/g,' ')
-  .replace(/\b(?:он|оно|оо|о|со|к|зо)\b\s*$/i,'')
+  // Cyrillic letters are not covered by JavaScript's legacy \\b word boundary.
+  .replace(/\s+(?:он|оно|оо|о|со|к|зо)\s*$/i,'')
+  .replace(/\s*=\s*$/,'')
   .replace(/\s+/g,' ')
   .replace(/\s*[|:;]+\s*$/,'')
   .trim();
