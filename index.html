@@ -344,7 +344,7 @@ window.receiptJob=window.receiptJob||{state:'idle',status:'',progress:0,text:'',
 function receiptJobRender(){
  const j=window.receiptJob,bar=document.getElementById('receiptJobBar'),title=document.getElementById('receiptJobTitle'),info=document.getElementById('receiptJobInfo');
  if(!bar)return;
- bar.classList.toggle('show',j.state==='running'||j.state==='done'||j.state==='error');
+ bar.classList.toggle('show',j.state==='running');
  if(title)title.textContent=j.state==='running'?'Распознавание чека':j.state==='done'?'Чек распознан': 'Ошибка распознавания';
  if(info)info.textContent=j.status+(j.state==='running'?' · '+j.progress+'%':'');
 }
