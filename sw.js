@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-75-hide-receipt-done';
+const CACHE='traty-pro-v1-76-pyaterochka-lines';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
