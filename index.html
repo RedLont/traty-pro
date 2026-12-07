@@ -648,33 +648,33 @@ function receiptReconcileLentaItems(total,items){
  return {recovered:true,items:corrected};
 }
 function parsePyaterochkaReceiptLines(lines){
+ const raw=Array.isArray(lines)?lines.join(' '):String(lines||'');
+ const text=raw.replace(/\s+/g,' ').trim();
  const items=[];
- const service=/итог|к оплате|безналич|наличн|сумма|комисси|одобрено|оплата|сбербанк|сбер|терминал|касса|кассовый|чек|инн|адрес|телефон|автомат|фн\b|фд\b|фп\b|ккт|карта|клуб|баллы|наклейк|начислено|баланс|подпись|ндс\s*\d{1,2}%?/i;
- const tax=/^\s*(?:[а-яa-z]\.?\s*)?(?:н[дd]с|нс|hac|hас|нас)\s*\d{1,2}%?/i;
+ const taxRe=/(?:н[дd]с|нс|hac|hас|нас)\s*1[02]2?%?/ig;
  const moneyRe=/\d{1,6}[.,]\d{2}/g;
- for(let i=0;i<lines.length;i++){
-  const taxLine=String(lines[i]||'').trim();
-  if(!tax.test(taxLine))continue;
-  const matches=[...taxLine.matchAll(moneyRe)];
-  if(matches.length<2)continue;
-  let nameLine='';
-  for(let j=i-1;j>=Math.max(0,i-2);j--){
-   const candidate=String(lines[j]||'').trim();
-   if(candidate&&!service.test(candidate)&&/[а-яёa-z]/i.test(candidate)&&!moneyRe.test(candidate)){
-    nameLine=candidate;break;
-   }
-  }
-  moneyRe.lastIndex=0;
-  if(!nameLine)continue;
-  const amount=receiptMoney(matches[matches.length-1][0]);
-  const unitPrice=receiptMoney(matches.length>=3?matches[matches.length-3][0]:matches[0][0]);
-  const qtyMatch=taxLine.match(/(\d+(?:[.,]\d+)?)\s*(?:шт|ш|шт\.?|wt)\b/i);
-  let quantity=qtyMatch?Number(qtyMatch[1].replace(',','.')):1;
-  if(!qtyMatch&&unitPrice>0){const inferred=amount/unitPrice;if(Math.abs(inferred-Math.round(inferred))<0.03&&inferred>=1&&inferred<=100)quantity=Math.round(inferred)}
+ const marks=[...text.matchAll(taxRe)];
+ for(let i=0;i<marks.length;i++){
+  const mark=marks[i],prevEnd=i?marks[i-1].index+marks[i-1][0].length:0;
+  let prefix=text.slice(prevEnd,mark.index);
+  const priorMoney=[...prefix.matchAll(moneyRe)];
+  if(priorMoney.length)prefix=prefix.slice(priorMoney[priorMoney.length-1].index+priorMoney[priorMoney.length-1][0].length);
+  let name=prefix.replace(/^[^а-яёa-z0-9]+/i,'').replace(/(?:цена|скидка|кол-?во|итого).*$/i,'').trim();
+  name=name.replace(/\b(?:кар|карта)\.?\s*/i,'').replace(/\s+/g,' ');
+  const end=i+1<marks.length?marks[i+1].index:text.length;
+  const tail=text.slice(mark.index+mark[0].length,end);
+  const vals=[...tail.matchAll(moneyRe)].map(m=>receiptMoney(m[0])).filter(v=>v>0);
+  if(name.length<3||!/[а-яёa-z]/i.test(name)||vals.length<2)continue;
+  const unitPrice=vals.length>=3?vals[vals.length-3]:vals[0];
+  const amount=vals[vals.length-1];
+  if(!unitPrice||!amount)continue;
+  let quantity=1;
+  const qty=tail.match(/(\d+(?:[.,]\d+)?)\s*(?:шт|ш|wt)\b/i);
+  if(qty)quantity=Number(qty[1].replace(',','.'));
+  else {const inferred=amount/unitPrice;if(Math.abs(inferred-Math.round(inferred))<0.03&&inferred>=1&&inferred<=100)quantity=Math.round(inferred)}
   if(!Number.isFinite(quantity)||quantity<=0||quantity>100)quantity=1;
-  if(amount<=0||unitPrice<=0)continue;
-  const cleanName=nameLine.replace(/^\s*[-–—•]+\s*/,'').trim();
-  items.push({name:cleanName.slice(0,100),amount,unitPrice,quantity,category:receiptGuessCategory(cleanName),sourceLine:nameLine+' | '+taxLine});
+  const needsReview=Math.abs(amount-unitPrice*quantity)>0.03;
+  items.push({name:name.slice(-100),amount,unitPrice,quantity,category:receiptGuessCategory(name),sourceLine:name+' | '+mark[0]+' '+tail.slice(0,100),needsReview});
  }
  return items;
 }
