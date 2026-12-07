@@ -701,6 +701,29 @@ function previousLineForReceipt(rows,index,line){
  const inline=String(line||'').slice(0,Math.max(0,taxAt)).trim();
  return inline||String(rows[index-1]||line||'').trim();
 }
+
+function receiptReconcilePyaterochkaItems(total,items){
+ const target=Math.round((Number(total)||0)*100);
+ if(!target||!Array.isArray(items)||!items.length)return {recovered:false,items};
+ const sum=items.reduce((a,x)=>a+Math.round(receiptMoney(x.amount)*100),0);
+ const gap=target-sum;
+ if(!gap)return {recovered:false,items};
+ const candidates=[];
+ items.forEach((item,index)=>{
+  const amount=Math.round(receiptMoney(item.amount)*100);
+  const expected=Math.round(receiptMoney(item.unitPrice)*100*(Number(item.quantity)||1));
+  if(expected>0&&expected!==amount&&expected-amount===gap&&Math.abs(expected-amount)<=5000){
+   candidates.push({index,expected});
+  }
+ });
+ if(candidates.length!==1)return {recovered:false,items};
+ const corrected=items.map(x=>({...x}));
+ const c=candidates[0];
+ corrected[c.index].amount=c.expected/100;
+ corrected[c.index].needsReview=false;
+ corrected[c.index].ocrCorrected=true;
+ return {recovered:true,items:corrected};
+}
 function parseReceiptText(){
  const raw=document.getElementById('receiptText')?.value||'';
  if(!raw.trim())return alert('Сначала распознайте чек или вставьте его текст.');
@@ -718,7 +741,7 @@ function parseReceiptText(){
   items.push({name:name.slice(0,100),amount,quantity:1,category:receiptGuessCategory(name)});
  }
  const totalRepair=lenta?receiptRepairLentaTotal(total,items):{total,restored:false};total=totalRepair.total;
- const itemRepair=lenta?receiptReconcileLentaItems(total,items):{recovered:false,items};
+ const itemRepair=lenta?receiptReconcileLentaItems(total,items):(pyaterochka?receiptReconcilePyaterochkaItems(total,items):{recovered:false,items});
  if(itemRepair.recovered)items=itemRepair.items;
  if(!items.length){receiptStatus('Не удалось уверенно выделить товарные строки. Проверьте OCR-текст.');return alert('Не удалось автоматически выделить товары. Проверьте распознанный текст.')}
  const time=timeMatch?timeMatch[0]:'';
