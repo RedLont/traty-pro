@@ -1,4 +1,4 @@
-const CACHE='traty-pro-v1-73-pyaterochka-flat-ocr';
+const CACHE='traty-pro-v1-74-pyaterochka-vat22';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
