@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Траты PRO">
-<title>Траты PRO 1.56 — личные финансы</title>
+<title>Траты PRO 1.57 — личные финансы</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--text:#edf3fc;--muted:#91a2b9;--line:#293951;--blue:#6da8ff;--green:#42d39a;--red:#ff7181;--amber:#ffc56b;--shadow:0 12px 35px #0004}
 [data-theme=light]{color-scheme:light;--bg:#f2f5fa;--panel:#fff;--panel2:#edf2f8;--text:#172338;--muted:#64748b;--line:#dce4ef;--blue:#286bd6;--green:#139568;--red:#d84d62;--amber:#a96b0b;--shadow:0 10px 28px #29466b16}
@@ -750,7 +750,7 @@ function parseReceiptText(){
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),date=receiptDateFromText(raw),lenta=/ООО\s*[«"]?ЛЕНТА|КАРТА\s*ЛЕНТА|ЛЕНТА/i.test(raw),pyaterochka=/пят[её]рочк|пя[гт]л[её]роч|x5\s*клуб|агроторг/i.test(raw);
  let total=receiptFindTotal(raw);
  const timeMatch=raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
- const skip=/(итого|к оплате|всего|сдача|наличн|безнал|карта|банковск|терминал|кассир|кассовый|чек\s*№|фн\b|фд\b|фп\b|инн\b|ндс|скидка|сумма\s+ндс|возврат|оплачено|total|subtotal|thank|спасибо|покупатель|адрес|тел\.|телефон|смена|приход|продажа|документ)/i;
+ const skip=/(итого|к\s*оплате|всего|сдача|наличн|безнал|карта|банковск|терминал|кассир|кассовый|чек\s*№|фн\b|фд\b|фп\b|инн\b|ндс|н[дd]с|нс|hac|hас|нас|скидка|сумма\s+(?:ндс|н[дd]с|нс|hac|hас|нас)|рн\s*ккт|рнккт|ккт\b|фискальн|регистрац|возврат|оплачено|total|subtotal|thank|спасибо|покупатель|адрес|тел\.|телефон|смена|приход|продажа|документ)/i;
  const priceRe=/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:р\.?|руб\.?|₽)?\s*$/i;let items=lenta?parseLentaReceiptLines(lines):(pyaterochka?parsePyaterochkaReceiptLines(lines):[]);
  if(!lenta&&!pyaterochka&&!items.length) for(const line of lines){
   if(skip.test(line)||/\b20\d{2}[./-]\d{1,2}[./-]\d{1,2}\b/.test(line)||/\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/.test(line))continue;
@@ -774,7 +774,7 @@ function parseReceiptText(){
  (lenta&&items.unparsed&&items.unparsed.length?'<details class="notice"><summary>Строки, которые не удалось разобрать ('+items.unparsed.length+')</summary><pre style="white-space:pre-wrap;max-height:180px;overflow:auto">'+items.unparsed.map(x=>esc(x)).join('\n')+'</pre></details>':'')+ '<div id="receiptItems">'+items.map((it,i)=>receiptItemHtml(it,i)).join('')+'</div>'+
  '<div class="receipt-review-actions"><button class="btn" onclick="receiptAddItem()">＋ Добавить позицию</button><button class="btn primary" onclick="saveReceiptDraft()">Сохранить операции</button></div>'+
  '<div id="receiptSum" class="receipt-review-total"></div>'+ '<div class="form-actions" style="justify-content:flex-start"><button class="btn danger" onclick="cancelReceiptDraft()">Отмена · выйти без сохранения</button></div>';
- document.getElementById('receiptStore').value=lenta?'Лента':(pyaterochka?'Пятёрочка':guessReceiptStore(lines));
+ document.getElementById('receiptStore').value=lenta?'Лента':(pyaterochka?'Пятёрочка':(/винлаб|винлаб\s+север/i.test(raw)?'ВинЛаб':guessReceiptStore(lines)));
  receiptUpdateSum();receiptStatus('Разбор завершён. Перед сохранением обязательно проверьте результат.');
 }
 function guessReceiptStore(lines){
