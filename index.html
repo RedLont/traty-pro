@@ -181,7 +181,7 @@ main,.page,.card,.section,.heading,.grid,.split,.compare-grid{min-width:0;max-wi
 </main>
 </div>
 <nav class="bottomnav" id="bottomnav"></nav>
-<div id="receiptJobBar"><div><strong id="receiptJobTitle">Распознавание чека</strong><small id="receiptJobInfo">Выполняется в фоне приложения</small></div><button class="btn small" onclick="resumeReceiptJob()">Открыть</button></div><div class="modalback" id="modalback"><div class="modal"><div class="modalhead"><h3 id="modalTitle">Новая операция</h3><button class="iconbtn" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
+<div id="receiptJobBar"><div><strong id="receiptJobTitle">Распознавание чека</strong><small id="receiptJobInfo">Выполняется в фоне приложения</small></div><div style="display:flex;align-items:center;gap:8px"><button class="btn small" onclick="resumeReceiptJob()">Открыть</button><button class="btn small" aria-label="Закрыть уведомление" onclick="receiptJobDismiss()">×</button></div></div><div class="modalback" id="modalback"><div class="modal"><div class="modalhead"><h3 id="modalTitle">Новая операция</h3><button class="iconbtn" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
 <div class="toast" id="toast">Сохранено</div>
 <script>
 const KEY='traty_pro_v1';
@@ -344,10 +344,11 @@ window.receiptJob=window.receiptJob||{state:'idle',status:'',progress:0,text:'',
 function receiptJobRender(){
  const j=window.receiptJob,bar=document.getElementById('receiptJobBar'),title=document.getElementById('receiptJobTitle'),info=document.getElementById('receiptJobInfo');
  if(!bar)return;
- bar.classList.toggle('show',j.state==='running');
+ bar.classList.toggle('show',!j.noticeDismissed&&['running','done','error'].includes(j.state));
  if(title)title.textContent=j.state==='running'?'Распознавание чека':j.state==='done'?'Чек распознан': 'Ошибка распознавания';
  if(info)info.textContent=j.status+(j.state==='running'?' · '+j.progress+'%':'');
 }
+function receiptJobDismiss(){const j=window.receiptJob;if(j)j.noticeDismissed=true;receiptJobRender()}
 function receiptStatus(message){
  const j=window.receiptJob;j.status=message;
  const el=document.getElementById('receiptStatus');if(el)el.textContent=message;
@@ -676,7 +677,7 @@ function parsePyaterochkaReceiptLines(lines){
   const values=matches.map(m=>receiptMoney(m[0])).filter(v=>v>0);
   if(values.length<2)continue;
   let name=inlineName;
-  if(name.length<3||!/[а-яёa-z]/i.test(name)){
+  if((name.match(/[а-яёa-z]/gi)||[]).length<3){
    // OCR can split the final characters of a product description onto a
    // separate line. Search a short window, but never cross another VAT row.
    const candidates=[];
@@ -684,7 +685,7 @@ function parsePyaterochkaReceiptLines(lines){
     const candidate=rows[i-back];
     if(taxRe.test(candidate)||isService(candidate))break;
     const cleaned=cleanName(candidate);
-    if(cleaned.length>=3&&/[а-яёa-z]{3}/i.test(cleaned))candidates.push(cleaned);
+    if((cleaned.match(/[а-яёa-z]/gi)||[]).length>=3&&!isService(cleaned))candidates.push(cleaned);
    }
    if(candidates.length)name=candidates.sort((x,y)=>nameScore(y)-nameScore(x))[0];
   }
