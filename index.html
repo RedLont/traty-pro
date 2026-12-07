@@ -656,6 +656,9 @@ function parsePyaterochkaReceiptLines(lines){
  const isService=line=>/(итого|к\s*оплате|всего|наличн|безнал|оплат|сумма|карта|клуб|балл|наклейк|кассов|чек|цена\s+до|скидка|кол-?во|сбербанк|терминал|комисси|инн|адрес|касса|автомат|сумма\s+ндс)/i.test(line);
  const cleanName=line=>String(line||'')
   .replace(/^\s*[^а-яёa-z0-9]+/i,'')
+  // Strip known OCR fragments without changing product amounts or quantities.
+  .replace(/^\s*в\s+ствев\.\s*/i,'')
+  .replace(/^\s*т\s+рест\.\s*/i,'')
   .replace(/[|©®]+/g,' ')
   .replace(/\b(?:он|оно|оо|о|со|к|зо)\b\s*$/i,'')
   .replace(/\s+/g,' ')
