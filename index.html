@@ -684,7 +684,7 @@ function parsePyaterochkaReceiptLines(lines){
   const amount=values[values.length-1];
   if(!unitPrice||!amount)continue;
   let quantity=1;
-  const qty=line.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:шт|ш|wt|ur)\\b/i);
+  const qty=line.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:шт|ш|wt|ur)/i);
   if(qty)quantity=Number(qty[1].replace(',','.'));
   else{
    const inferred=amount/unitPrice;
